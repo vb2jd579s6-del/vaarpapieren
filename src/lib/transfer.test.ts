@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addBerth, listBerths } from "./db/berths";
 import { createClass, listClasses } from "./db/classes";
 import { addFile } from "./db/documentFiles";
 import { listNotificationLog, markNotified } from "./db/notificationLog";
@@ -24,12 +25,14 @@ async function filledDb() {
   await setSetting(db, "notification_thresholds", "[30,7]");
   await setSetting(db, "internship_period", "2026-09-01/2027-01-31");
   await setSetting(db, "activated", "1");
-  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456", length_m: null, breadth_m: null }), rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
+  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456", length_m: 89.95, breadth_m: 14.4 }), rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
   await addSeaService(db, { vessel_id: await addVessel(db, { name: "MV Nu", vessel_type: null, imo_number: null, length_m: null, breadth_m: null }), rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
   await addVoyage(db, {
     vessel_id: 2, from_port: "Rotterdam", from_port_id: 31140, to_port: "Moerdijk", to_port_id: null, departure_date: "2026-10-01", departure_time: "08:30",
     arrival_date: "2026-10-02", arrival_time: null, distance_nm: 40.5, cargo: "Containers", notes: null,
   });
+  await addBerth(db, { vessel_id: 2, port: "Moerdijk", port_id: null, since_date: "2026-10-02", since_time: "14:05", name: "Kade é", lat: 51.7, lon: 4.6, heading: 45 });
+  await addBerth(db, { vessel_id: 2, port: "Rotterdam", port_id: 31140, since_date: "2026-10-01", since_time: null, name: null, lat: 51.9, lon: 4.4, heading: 0 });
   return db;
 }
 
@@ -37,7 +40,7 @@ describe("export and import", () => {
   it("moves everything except the activation to another database", async () => {
     const source = await filledDb();
     const manifest = await buildExport(source, "1.2.0", new Date("2026-10-26T12:00:00Z"));
-    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 5, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
+    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 6, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
     expect(manifest.settings).toEqual({ language: "de", notification_thresholds: "[30,7]", internship_period: "2026-09-01/2027-01-31" });
 
     // The target already has other data, which the import replaces.
@@ -62,6 +65,22 @@ describe("export and import", () => {
     expect(() => parseExport(JSON.stringify({ ...manifest, voyages: [{ ...voyages[0], arrival_date: "2026-09-01" }] }))).toThrow(/voyage/);
     // An export from before voyages still works.
     expect(parseExport(JSON.stringify({ ...withoutVoyages, formatVersion: 4 })).voyages).toEqual([]);
+    expect(await listBerths(target)).toEqual(await listBerths(source));
+    expect(await listBerths(target)).toHaveLength(2);
+    const { berths, ...withoutBerths } = manifest;
+    expect(() => parseExport(JSON.stringify(withoutBerths))).toThrow(/berths/);
+    for (const wrong of [{ vessel_id: 99 }, { lat: 91 }, { lon: null }, { heading: "45" }, { since_date: "1-10-2026" }, { since_time: "8:30" }]) {
+      expect(() => parseExport(JSON.stringify({ ...manifest, berths: [{ ...berths[0], ...wrong }] }))).toThrow(/berth/);
+    }
+    const [vessel, ...others] = manifest.vessels;
+    expect(() => parseExport(JSON.stringify({ ...manifest, vessels: [{ ...vessel, length_m: -5 }, ...others] }))).toThrow(/vessel/);
+    // An export from before berths and sizes still works.
+    const sizeless = manifest.vessels.map(({ length_m: _l, breadth_m: _b, ...v }) => v);
+    const old = parseExport(JSON.stringify({ ...withoutBerths, vessels: sizeless, formatVersion: 5 }));
+    expect(old.berths).toEqual([]);
+    const older = createTestDb();
+    await replaceWithImport(older, old);
+    expect((await listVessels(older)).map((v) => [v.name, v.length_m, v.breadth_m])).toEqual([["MT Voorbeeld", null, null], ["MV Nu", null, null]]);
     const { vessels: _, ...withoutVessels } = manifest;
     expect(() => parseExport(JSON.stringify(withoutVessels))).toThrow(/vessels/);
     expect(() => parseExport(JSON.stringify({ ...manifest, vessels: manifest.vessels.slice(1) }))).toThrow(/sea service/);

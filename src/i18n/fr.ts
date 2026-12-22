@@ -197,7 +197,7 @@ export const fr: Messages = {
     installError: "La mise à jour a échoué.",
     updatesHint: "L'app ne recherche des mises à jour que lorsque vous appuyez sur ce bouton. Vos documents sont conservés lors d'une mise à jour.",
     transferSection: "Transférer les données",
-    transferHint: "Transférez tous vos documents, fichiers, périodes à bord, voyages et réglages vers un autre ordinateur, Mac ou Windows. Exportez ici, puis importez le fichier sur l'autre ordinateur. L'activation n'est pas transférée.",
+    transferHint: "Transférez tous vos documents, fichiers, périodes à bord, voyages, postes à quai et réglages vers un autre ordinateur, Mac ou Windows. Exportez ici, puis importez le fichier sur l'autre ordinateur. L'activation n'est pas transférée, ni les cartes et photos de ports téléchargées ; téléchargez-les à nouveau là-bas.",
     exportData: "Exporter…",
     importData: "Importer…",
     exporting: "Exportation…",
@@ -206,7 +206,7 @@ export const fr: Messages = {
     exportDone: (path: string) => `Enregistré : ${path}`,
     importTitle: "Importer les données ?",
     importConfirm: (documents: number, date: string) =>
-      `Ce fichier contient ${documents === 1 ? "1 document" : `${documents} documents`} (exporté le ${date}). Tous les documents, fichiers, périodes à bord, voyages et réglages actuels de cet ordinateur seront remplacés. Une sauvegarde est d'abord faite automatiquement.`,
+      `Ce fichier contient ${documents === 1 ? "1 document" : `${documents} documents`} (exporté le ${date}). Tous les documents, fichiers, périodes à bord, voyages, postes à quai et réglages actuels de cet ordinateur seront remplacés. Une sauvegarde est d'abord faite automatiquement.`,
     importReplace: "Remplacer et importer",
     importDoneTitle: "Importé",
     importDone: (documents: number, backup: string) =>

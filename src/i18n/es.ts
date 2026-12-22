@@ -197,7 +197,7 @@ export const es: Messages = {
     installError: "No se pudo actualizar.",
     updatesHint: "La app solo busca actualizaciones cuando pulsas este botón. Tus documentos se conservan durante una actualización.",
     transferSection: "Transferir datos",
-    transferHint: "Pasa todos tus documentos, archivos, periodos a bordo, viajes y ajustes a otro ordenador, Mac o Windows. Exporta aquí e importa el archivo en el otro ordenador. La activación no se transfiere.",
+    transferHint: "Pasa todos tus documentos, archivos, periodos a bordo, viajes, atraques y ajustes a otro ordenador, Mac o Windows. Exporta aquí e importa el archivo en el otro ordenador. La activación no se transfiere, ni tampoco los mapas y fotos de puertos descargados; vuelve a descargarlos allí.",
     exportData: "Exportar…",
     importData: "Importar…",
     exporting: "Exportando…",
@@ -206,7 +206,7 @@ export const es: Messages = {
     exportDone: (path: string) => `Guardado: ${path}`,
     importTitle: "¿Importar datos?",
     importConfirm: (documents: number, date: string) =>
-      `Este archivo contiene ${documents === 1 ? "1 documento" : `${documents} documentos`} (exportado el ${date}). Se sustituirán todos los documentos, archivos, periodos a bordo, viajes y ajustes actuales de este ordenador. Antes se hace una copia de seguridad automáticamente.`,
+      `Este archivo contiene ${documents === 1 ? "1 documento" : `${documents} documentos`} (exportado el ${date}). Se sustituirán todos los documentos, archivos, periodos a bordo, viajes, atraques y ajustes actuales de este ordenador. Antes se hace una copia de seguridad automáticamente.`,
     importReplace: "Sustituir e importar",
     importDoneTitle: "Importado",
     importDone: (documents: number, backup: string) =>

@@ -197,7 +197,7 @@ export const de: Messages = {
     installError: "Aktualisierung fehlgeschlagen.",
     updatesHint: "Die App sucht nur nach Updates, wenn du diese Taste drückst. Deine Dokumente bleiben bei einem Update erhalten.",
     transferSection: "Daten übertragen",
-    transferHint: "Übertrage alle Dokumente, Dateien, Seefahrtzeiten, Reisen und Einstellungen auf einen anderen Computer, Mac oder Windows. Hier exportieren und die Datei auf dem anderen Computer importieren. Die Aktivierung wird nicht übertragen.",
+    transferHint: "Übertrage alle Dokumente, Dateien, Seefahrtzeiten, Reisen, Liegeplätze und Einstellungen auf einen anderen Computer, Mac oder Windows. Hier exportieren und die Datei auf dem anderen Computer importieren. Die Aktivierung wird nicht übertragen, heruntergeladene Karten und Fotos von Häfen auch nicht; lade sie dort erneut herunter.",
     exportData: "Exportieren …",
     importData: "Importieren …",
     exporting: "Exportieren …",
@@ -206,7 +206,7 @@ export const de: Messages = {
     exportDone: (path: string) => `Gespeichert: ${path}`,
     importTitle: "Daten importieren?",
     importConfirm: (documents: number, date: string) =>
-      `Diese Datei enthält ${documents === 1 ? "1 Dokument" : `${documents} Dokumente`} (exportiert am ${date}). Alle aktuellen Dokumente, Dateien, Seefahrtzeiten, Reisen und Einstellungen auf diesem Computer werden ersetzt. Vorher wird automatisch eine Sicherung erstellt.`,
+      `Diese Datei enthält ${documents === 1 ? "1 Dokument" : `${documents} Dokumente`} (exportiert am ${date}). Alle aktuellen Dokumente, Dateien, Seefahrtzeiten, Reisen, Liegeplätze und Einstellungen auf diesem Computer werden ersetzt. Vorher wird automatisch eine Sicherung erstellt.`,
     importReplace: "Ersetzen und importieren",
     importDoneTitle: "Importiert",
     importDone: (documents: number, backup: string) =>
