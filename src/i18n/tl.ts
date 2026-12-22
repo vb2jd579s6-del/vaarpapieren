@@ -392,6 +392,13 @@ export const tl: Messages = {
       more: (n: number) => `at ${n} pa`,
       notOnGlobe: (ports: string) => `Wala sa globo dahil wala sa listahan ng mga daungan: ${ports}.`,
       credits: (satellite: string, map: string) => `Larawan mula sa satellite: ${satellite} · Mapa: ${map}`,
+      map: "Mapa",
+      download: "I-download ang detalyadong mapa",
+      downloading: (percent: number) => `Dina-download: ${percent}%`,
+      downloadHint: "Kinukuha ang detalyadong mapa ng daungang ito mula sa OpenFreeMap. Pagkatapos nito, gumagana ito nang walang internet.",
+      chooseFirst: "Mag-click muna ng daungan",
+      downloadFailed: "Hindi na-download ang detalyadong mapa. Suriin ang iyong internet connection at subukan muli.",
+      closeUp: "Tingnan nang malapitan",
     },
     stats: {
       title: "Estadistika",

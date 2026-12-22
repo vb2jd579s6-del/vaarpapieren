@@ -391,6 +391,13 @@ export const nl = {
       more: (n: number) => `en nog ${n}`,
       notOnGlobe: (ports: string) => `Niet op de wereldbol, want niet in de havenlijst: ${ports}.`,
       credits: (satellite: string, map: string) => `Satellietbeeld: ${satellite} · Kaart: ${map}`,
+      map: "Kaart",
+      download: "Detailkaart downloaden",
+      downloading: (percent: number) => `Downloaden: ${percent}%`,
+      downloadHint: "Haalt de detailkaart van deze haven op bij OpenFreeMap. Daarna werkt hij zonder internet.",
+      chooseFirst: "Klik eerst op een haven",
+      downloadFailed: "De detailkaart is niet gedownload. Controleer je internetverbinding en probeer het opnieuw.",
+      closeUp: "Van dichtbij bekijken",
     },
     stats: {
       title: "Statistieken",

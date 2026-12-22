@@ -392,6 +392,13 @@ export const fr: Messages = {
       more: (n: number) => `et ${n} de plus`,
       notOnGlobe: (ports: string) => `Absents du globe, car absents de la liste des ports : ${ports}.`,
       credits: (satellite: string, map: string) => `Image satellite : ${satellite} · Carte : ${map}`,
+      map: "Carte",
+      download: "Télécharger la carte détaillée",
+      downloading: (percent: number) => `Téléchargement : ${percent} %`,
+      downloadHint: "Récupère la carte détaillée de ce port auprès d’OpenFreeMap. Elle fonctionne ensuite sans Internet.",
+      chooseFirst: "Cliquez d’abord sur un port",
+      downloadFailed: "La carte détaillée n’a pas été téléchargée. Vérifiez votre connexion Internet et réessayez.",
+      closeUp: "Voir de près",
     },
     stats: {
       title: "Statistiques",
