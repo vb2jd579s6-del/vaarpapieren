@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { VoyageDialog } from "../components/VoyageDialog";
+import { WorldMap } from "../components/WorldMap";
 import { language, t } from "../i18n";
 import { getDb } from "../lib/db/connection";
 import { listSeaService } from "../lib/db/seaService";
 import { listVessels } from "../lib/db/vessels";
 import { deleteVoyage, listVoyages } from "../lib/db/voyages";
 import { formatDate, todayIso } from "../lib/domain/dates";
+import type { Port } from "../lib/domain/ports";
 import type { SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
 import { missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
+import { visitedPorts } from "../lib/domain/worldMap";
+import { loadPorts } from "../lib/ports";
 
 type Entry = { start: string; voyage: Voyage; stay?: never } | { start: string; stay: PortStay; voyage?: never };
 
@@ -27,7 +32,8 @@ function timeline(voyages: Voyage[], stays: PortStay[]): Entry[] {
 const when = (date: string | null, time: string | null) => [formatDate(date), time].filter(Boolean).join(" ");
 
 export function Voyages({ onCareer }: { onCareer: () => void }) {
-  const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[] } | null>(null);
+  const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[]; ports: Port[] } | null>(null);
+  const [view, setView] = useState<"list" | "map">("list");
   /** The voyage being edited, or null inside for a new one. */
   const [editing, setEditing] = useState<{ voyage: Voyage | null } | null>(null);
   const [deleting, setDeleting] = useState<Voyage | null>(null);
@@ -37,8 +43,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [voyages, services, vessels] = await Promise.all([listVoyages(db), listSeaService(db), listVessels(db)]);
-      setData({ voyages, services, vessels });
+      const [voyages, services, vessels, ports] = await Promise.all([listVoyages(db), listSeaService(db), listVessels(db), loadPorts()]);
+      setData({ voyages, services, vessels, ports });
     } catch (err) {
       setError(String(err));
     }
@@ -50,6 +56,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
     return { entries: timeline(data.voyages, portStays(data.voyages, data.services)), missing: missingVoyages(data.voyages, data.services) };
   }, [data]);
 
+  const visited = useMemo(() => (data ? visitedPorts(data.voyages, data.ports, today) : []), [data, today]);
+
   if (!data) return error ? <div className="notice notice-error">{t.common.error(error)}</div> : null;
   const { voyages, services, vessels } = data;
   const current = services.find((s) => s.sign_on <= today && s.sign_off === null) ?? services[0];
@@ -59,14 +67,27 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
     <div className="sea-time">
       <div className="career-head">
         <h2>{t.tabs.voyages}</h2>
-        {vessels.length > 0 && (
-          <button className="btn btn-primary" onClick={() => setEditing({ voyage: null })}>
-            {v.add}
-          </button>
-        )}
+        <div className="voyage-tools">
+          {voyages.length > 0 && (
+            <SegmentedControl
+              label={t.overview.viewLabel}
+              value={view}
+              onChange={setView}
+              segments={[
+                { id: "list", label: v.map.list },
+                { id: "map", label: v.map.map },
+              ]}
+            />
+          )}
+          {vessels.length > 0 && (
+            <button className="btn btn-primary" onClick={() => setEditing({ voyage: null })}>
+              {v.add}
+            </button>
+          )}
+        </div>
       </div>
       {error && <div className="notice notice-error">{t.common.error(error)}</div>}
-      <p className="muted">{v.intro}</p>
+      {(view === "list" || voyages.length === 0) && <p className="muted">{v.intro}</p>}
 
       {vessels.length === 0 ? (
         <>
@@ -77,6 +98,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
         </>
       ) : voyages.length === 0 ? (
         <p className="muted">{v.empty}</p>
+      ) : view === "map" ? (
+        <WorldMap visited={visited} />
       ) : (
         <ol className="voyage-list">
           {entries.map((e) => {
