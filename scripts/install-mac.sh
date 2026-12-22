@@ -6,7 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="Vaarpapieren.app"
-BUNDLE_ID="nl.tharsis.vaarpapieren"
 SRC="src-tauri/target/release/bundle/macos/$APP_NAME"
 DEST="/Applications/$APP_NAME"
 RUNNING="$APP_NAME/Contents/MacOS/vaarpapieren"
@@ -23,7 +22,7 @@ npm run tauri build -- --bundles app
 # A running copy has to quit before it can be replaced.
 if pgrep -f "$RUNNING" >/dev/null; then
   echo "Vaarpapieren afsluiten…"
-  osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  osascript -e "tell application \"$DEST\" to quit" >/dev/null 2>&1 || true
   for _ in $(seq 1 20); do
     pgrep -f "$RUNNING" >/dev/null || break
     sleep 0.5
