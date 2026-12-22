@@ -1,12 +1,10 @@
-import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
-import shieldPng from "../assets/shield-pdf.png";
 import { t } from "../i18n";
 import { buildCertificateList } from "../lib/certificateList";
 import { getDb } from "../lib/db/connection";
-import { getSetting, setSetting, SETTING_KEYS } from "../lib/db/settings";
+import { getSetting, SETTING_KEYS } from "../lib/db/settings";
 import type { OverviewItem } from "../lib/domain/overview";
+import { askPdfPath, savePdf } from "../lib/savePdf";
 import { Field } from "./FormFields";
 import { Modal } from "./Modal";
 
@@ -32,17 +30,11 @@ export function CertificateListDialog({ items, onClose, onSaved }: CertificateLi
 
   const saveList = async () => {
     setError(null);
-    const date = new Date().toISOString().slice(0, 10);
-    const dest = await save({ defaultPath: `${t.pdf.title} ${date}.pdf`, filters: [{ name: t.pdf.filter, extensions: ["pdf"] }] }).catch(
-      (err) => (setError(String(err)), null),
-    );
+    const dest = await askPdfPath(t.pdf.title).catch((err) => (setError(String(err)), null));
     if (!dest) return;
     setBusy(true);
     try {
-      const logoPng = new Uint8Array(await (await fetch(shieldPng)).arrayBuffer());
-      const bytes = await buildCertificateList(items, t, { holderName, includeExpired, logoPng });
-      await invoke("save_file", { dest, bytes: Array.from(bytes) });
-      await setSetting(await getDb(), SETTING_KEYS.holderName, holderName.trim());
+      await savePdf(dest, holderName, (logoPng) => buildCertificateList(items, t, { holderName, includeExpired, logoPng }));
       onSaved(dest);
     } catch (err) {
       setError(t.common.error(String(err)));

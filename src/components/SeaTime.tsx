@@ -11,6 +11,7 @@ import { countsForInternship, DEFAULT_INTERNSHIP_GOAL, formatInternshipPeriod, i
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Field } from "./FormFields";
 import { InternshipGoal } from "./InternshipGoal";
+import { InternshipReportDialog } from "./InternshipReportDialog";
 import { Modal } from "./Modal";
 import { checkVessel, EMPTY_VESSEL, VesselFields, type VesselErrors, type VesselForm } from "./VesselFields";
 
@@ -84,6 +85,9 @@ export function SeaTime() {
   const [errors, setErrors] = useState<Errors>({});
   const [deleting, setDeleting] = useState<SeaService | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  /** Where the PDF went. */
+  const [saved, setSaved] = useState<string | null>(null);
   const [goal, setGoal] = useState(DEFAULT_INTERNSHIP_GOAL);
   const [internship, setInternship] = useState<InternshipPeriod | null>(null);
 
@@ -163,7 +167,9 @@ export function SeaTime() {
         today={today}
         onGoal={(next) => (setGoal(next), saveSetting(SETTING_KEYS.internshipGoal, String(next)))}
         onInternship={(next) => (setInternship(next), saveSetting(SETTING_KEYS.internshipPeriod, formatInternshipPeriod(next)))}
+        onReport={() => (setSaved(null), setReporting(true))}
       />
+      {saved && <div className="notice notice-info">{t.pdf.saved(saved)}</div>}
 
       <div className="fieldset revalidation">
         <span className="field-label">{t.seaTime.revalidation}</span>
@@ -334,6 +340,10 @@ export function SeaTime() {
             <textarea className="input" rows={2} value={editing.form.notes} onChange={(e) => set({ notes: e.target.value })} />
           </Field>
         </Modal>
+      )}
+
+      {reporting && (
+        <InternshipReportDialog services={services} goal={goal} internship={internship} onClose={() => setReporting(false)} onSaved={(path) => (setReporting(false), setSaved(path))} />
       )}
 
       {deleting && (

@@ -155,7 +155,13 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       "Verhalen" maakt een volgende ligplaats binnen hetzelfde bezoek; die krijgen nummers en een
       stippellijn. Een ligplaats hoort bij schip, haven en datum. Verschuift een reis later, dan gaat hij
       mee met het dichtstbijzijnde bezoek. Rekenwerk: `berths.ts`; tekenen: `Ships.tsx`.
-- [ ] Stageoverzicht als PDF.
+- [x] Stageoverzicht als PDF, onder Loopbaan → Vaartijd ("Stageoverzicht (PDF)", zodra er stagedagen zijn).
+      Keuze van de gebruiker: altijd naam, stageperiode, doel en behaalde dagen, vaartijd per schip, de
+      lijst van reizen en de totalen. Met een vinkje erbij: vakken voor handtekeningen, en lading en
+      notities bij de reizen (met de waarschuwing dat de ontvanger die kan lezen).
+      Alleen reizen tijdens vaartijd die voor de stage telt. Een reis die deels buiten de stageperiode valt
+      staat er helemaal op, met een regel erbij; de dagen op zee en in de haven tellen alleen binnen de
+      periode. Rekenwerk: `internshipReport.ts`; opmaak: `internshipPdf.ts` en `pdfPage.ts`.
 - [ ] Export en import, teksten in zes talen, alle controles.
 
 ## 2.0 — afronden
