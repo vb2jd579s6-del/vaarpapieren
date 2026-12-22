@@ -21,6 +21,11 @@ export function daysBetween(from: string, to: string): number {
   return toUtcDay(to) - toUtcDay(from);
 }
 
+/** The date `days` days after `iso` (before it when negative). */
+export function addDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Today's date in the local time zone as ISO. */
 export function todayIso(now: Date = new Date()): string {
   const y = now.getFullYear();

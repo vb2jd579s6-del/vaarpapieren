@@ -29,8 +29,8 @@ versienummer niet verhogen zonder dat de gebruiker erom vraagt.
 ## 1.4 — stijl, startpagina, stagedagen, kalender
 - [x] Drie ontwerpen van de startpagina; de gebruiker kiest.
 - [x] Gekozen stijl in `theme.css` en `app.css`, op alle pagina's.
-- [ ] Migratie: meetellen voor stage en geplande afmonsterdatum per periode; doel als instelling.
-- [ ] Rekenwerk (getest): stagedagen, vroegste afmonsterdatum, stand op een gekozen datum.
+- [x] Migratie: meetellen voor stage en geplande afmonsterdatum per periode; doel als instelling.
+- [x] Rekenwerk (getest): stagedagen, vroegste afmonsterdatum, stand op een gekozen datum.
 - [ ] Startpagina: aftelring, schip, papieren die bijna verlopen.
 - [ ] Kalender met maand- en jaarweergave.
 - [ ] "Wat als ik later afmonster?" met stagedagen en verlopen papieren op die datum.

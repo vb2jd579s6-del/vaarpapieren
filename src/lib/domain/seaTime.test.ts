@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { daysInWindow, monthsBefore, serviceDays, sortServices, summarizeSeaTime, yearsBefore, type SeaService } from "./seaTime";
 
 const s = (id: number, on: string, off: string | null, rank: string | null = "AB", type: SeaService["vessel_type"] = "cargo"): SeaService => ({
-  id, vessel_name: `Ship ${id}`, vessel_type: type, imo_number: null, rank, sign_on: on, sign_off: off, notes: null, created_at: "", updated_at: "",
+  id, vessel_name: `Ship ${id}`, vessel_type: type, imo_number: null, rank, sign_on: on, sign_off: off, notes: null, counts_for_internship: 0, planned_sign_off: null, created_at: "", updated_at: "",
 });
 
 describe("sea time", () => {

@@ -39,8 +39,8 @@ export interface ExportedVersion {
 }
 
 export const FORMAT = "vaarpapieren-export";
-/** 2: adds seaService. Version 1 files stay importable. */
-export const FORMAT_VERSION = 2;
+/** 2: adds seaService. 3: adds its internship fields. Older files stay importable. */
+export const FORMAT_VERSION = 3;
 export const EXPORT_EXTENSION = "vaarpapieren";
 
 /** Settings that move along; activation stays with the computer. */
@@ -52,6 +52,7 @@ const TRANSFERRED_SETTINGS: string[] = [
   SETTING_KEYS.notificationsIntroDone,
   SETTING_KEYS.holderName,
   SETTING_KEYS.careerRole,
+  SETTING_KEYS.internshipGoal,
 ];
 
 export async function buildExport(db: Db, appVersion: string, now = new Date()): Promise<ExportManifest> {
@@ -151,6 +152,10 @@ export function parseExport(text: string): ExportManifest {
   if (d.seaService === undefined) d.seaService = [];
   if (!Array.isArray(d.seaService)) fail("invalid sea service");
   for (const s of d.seaService as unknown[]) {
+    if (isObject(s) && (d.formatVersion as number) < 3) {
+      s.counts_for_internship = s.sign_off === null ? 1 : 0; // as migration 0004 does
+      s.planned_sign_off = null;
+    }
     const ok =
       isObject(s) &&
       isInt(s.id) &&
@@ -161,7 +166,9 @@ export function parseExport(text: string): ExportManifest {
       isStr(s.sign_on) &&
       ISO_DATE.test(s.sign_on as string) &&
       (s.sign_off === null || (isStr(s.sign_off) && ISO_DATE.test(s.sign_off as string))) &&
-      isStrOrNull(s.notes);
+      isStrOrNull(s.notes) &&
+      (s.counts_for_internship === 0 || s.counts_for_internship === 1) &&
+      (s.planned_sign_off === null || (isStr(s.planned_sign_off) && ISO_DATE.test(s.planned_sign_off as string)));
     if (!ok) fail("invalid sea service");
   }
   return data as ExportManifest;
@@ -200,9 +207,9 @@ export async function replaceWithImport(db: Db, m: ExportManifest): Promise<void
   }
   for (const s of m.seaService) {
     await db.execute(
-      `INSERT INTO sea_service (id, vessel_name, vessel_type, imo_number, rank, sign_on, sign_off, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [s.id, s.vessel_name, s.vessel_type, s.imo_number, s.rank, s.sign_on, s.sign_off, s.notes, s.created_at, s.updated_at],
+      `INSERT INTO sea_service (id, vessel_name, vessel_type, imo_number, rank, sign_on, sign_off, notes, created_at, updated_at, counts_for_internship, planned_sign_off)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [s.id, s.vessel_name, s.vessel_type, s.imo_number, s.rank, s.sign_on, s.sign_off, s.notes, s.created_at, s.updated_at, s.counts_for_internship, s.planned_sign_off],
     );
   }
   for (const [key, value] of Object.entries(m.settings)) {

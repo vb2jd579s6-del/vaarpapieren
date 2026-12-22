@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createClass, deleteEmptyClass, findClassByName, listClasses } from "./classes";
 import { clearNotified, listNotificationLog, markNotified } from "./notificationLog";
-import { getSetting, getThresholds, setSetting, setThresholds } from "./settings";
+import { getInternshipGoal, getSetting, getThresholds, setSetting, setThresholds } from "./settings";
 import { addFile } from "./documentFiles";
-import { addSeaService, deleteSeaService, listSeaService, updateSeaService } from "./seaService";
+import { addSeaService, deleteSeaService, listSeaService, setPlannedSignOff, updateSeaService } from "./seaService";
 import { createTestDb } from "./testDb";
 import type { Db } from "./types";
 import { createVersion, listVersions, type NewVersion } from "./versions";
@@ -117,6 +117,27 @@ describe("sea service", () => {
     await expect(addSeaService(db, { ...base, vessel_name: "X", sign_on: "2025-02-01", sign_off: "2025-01-01" })).rejects.toThrow();
     await deleteSeaService(db, a);
     expect(await listSeaService(db)).toHaveLength(1);
+  });
+});
+
+describe("migration 0004 (internship)", () => {
+  it("counts only the period still aboard, and keeps the rest", async () => {
+    const db = createTestDb(3);
+    await db.execute("INSERT INTO sea_service (vessel_name, sign_on, sign_off) VALUES ('Oud', '2025-01-01', '2025-04-30'), ('Nu', '2026-09-01', NULL)");
+    db.migrateRest();
+    const list = await listSeaService(db);
+    expect(list.map((s) => [s.vessel_name, s.counts_for_internship, s.planned_sign_off])).toEqual([["Nu", 1, null], ["Oud", 0, null]]);
+    await setPlannedSignOff(db, list[0].id, "2027-03-26");
+    expect((await listSeaService(db))[0]).toMatchObject({ planned_sign_off: "2027-03-26", sign_off: null });
+  });
+
+  it("falls back to 150 days for a missing or broken goal", async () => {
+    const db = createTestDb();
+    expect(await getInternshipGoal(db)).toBe(150);
+    await setSetting(db, "internship_goal", "nonsense");
+    expect(await getInternshipGoal(db)).toBe(150);
+    await setSetting(db, "internship_goal", "180");
+    expect(await getInternshipGoal(db)).toBe(180);
   });
 });
 
