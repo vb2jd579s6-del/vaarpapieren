@@ -1,5 +1,6 @@
 import type { Db } from "./types";
 
+import { DEFAULT_INTERNSHIP_GOAL, isInternshipGoal } from "../domain/internship";
 import { DEFAULT_THRESHOLDS, normalizeThresholds } from "../domain/thresholds";
 
 export const SETTING_KEYS = {
@@ -9,6 +10,7 @@ export const SETTING_KEYS = {
   activated: "activated",
   holderName: "holder_name",
   careerRole: "career_role",
+  internshipGoal: "internship_goal",
   /** Per computer: not exported, since Windows has no Touch ID. */
   lockEnabled: "lock_enabled",
   thresholds: "notification_thresholds",
@@ -23,6 +25,11 @@ export async function getSetting(db: Db, key: string): Promise<string | undefine
 
 export async function setSetting(db: Db, key: string, value: string): Promise<void> {
   await db.execute("INSERT INTO setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [key, value]);
+}
+
+export async function getInternshipGoal(db: Db): Promise<number> {
+  const saved = Number(await getSetting(db, SETTING_KEYS.internshipGoal));
+  return isInternshipGoal(saved) ? saved : DEFAULT_INTERNSHIP_GOAL;
 }
 
 export async function getThresholds(db: Db): Promise<number[]> {

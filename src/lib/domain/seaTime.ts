@@ -1,4 +1,4 @@
-import { daysBetween, isValidIsoDate } from "./dates";
+import { addDays, daysBetween, isValidIsoDate } from "./dates";
 
 export const VESSEL_TYPES = ["cargo", "container", "tanker", "chemical", "gas", "passenger", "offshore", "tug", "fishing", "yacht", "inland", "other"] as const;
 export type VesselType = (typeof VESSEL_TYPES)[number];
@@ -13,6 +13,10 @@ export interface SeaService {
   sign_on: string;
   sign_off: string | null;
   notes: string | null;
+  /** 1 when the days count for an internship, else 0 (SQLite has no booleans). */
+  counts_for_internship: number;
+  /** When signing off is planned; `sign_off` stays empty until it happened. */
+  planned_sign_off: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -41,7 +45,7 @@ export function monthsBefore(iso: string, months: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(d, 28)).padStart(2, "0")}`;
 }
 
-type Interval = [string, string];
+export type Interval = [string, string];
 
 /** The period as [first day, last day], both counted; still aboard counts up to today. Null when it starts after today. */
 function interval(s: SeaService, today: string): Interval | null {
@@ -49,14 +53,10 @@ function interval(s: SeaService, today: string): Interval | null {
   return s.sign_on > end ? null : [s.sign_on, end];
 }
 
-const nextDay = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};
+const nextDay = (iso: string) => addDays(iso, 1);
 
 /** Merges overlapping or touching periods, so a day aboard two vessels counts once. */
-function merge(intervals: Interval[]): Interval[] {
+export function mergeIntervals(intervals: Interval[]): Interval[] {
   const sorted = [...intervals].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const out: Interval[] = [];
   for (const [start, end] of sorted) {
@@ -78,7 +78,7 @@ export function serviceDays(s: SeaService, today: string): number {
 
 /** Unique days aboard between `from` and `to` (both included). */
 export function daysInWindow(services: SeaService[], from: string, to: string): number {
-  return merge(services.map((s) => interval(s, to)).filter((i): i is Interval => i !== null))
+  return mergeIntervals(services.map((s) => interval(s, to)).filter((i): i is Interval => i !== null))
     .map(([start, end]): Interval | null => {
       const a = start < from ? from : start;
       const b = end > to ? to : end;

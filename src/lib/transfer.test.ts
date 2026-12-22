@@ -22,7 +22,7 @@ async function filledDb() {
   await setSetting(db, "notification_thresholds", "[30,7]");
   await setSetting(db, "activated", "1");
   await addSeaService(db, { vessel_name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456", rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
-  await addSeaService(db, { vessel_name: "MV Nu", vessel_type: null, imo_number: null, rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord" });
+  await addSeaService(db, { vessel_name: "MV Nu", vessel_type: null, imo_number: null, rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
   return db;
 }
 
@@ -30,7 +30,7 @@ describe("export and import", () => {
   it("moves everything except the activation to another database", async () => {
     const source = await filledDb();
     const manifest = await buildExport(source, "1.2.0", new Date("2026-10-26T12:00:00Z"));
-    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 2, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
+    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 3, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
     expect(manifest.settings).toEqual({ language: "de", notification_thresholds: "[30,7]" });
 
     // The target already has other data, which the import replaces.
@@ -78,6 +78,14 @@ describe("export and import", () => {
     await addSeaService(db, { vessel_name: "Oud", vessel_type: null, imo_number: null, rank: null, sign_on: "2020-01-01", sign_off: null, notes: null });
     await replaceWithImport(db, parsed);
     expect(await listSeaService(db)).toEqual([]);
+  });
+
+  it("imports version 2 files, whose sea service has no internship fields", () => {
+    const s = { id: 1, vessel_name: "X", vessel_type: null, imo_number: null, rank: null, sign_on: "2026-01-01", notes: null, created_at: "", updated_at: "" };
+    const v2 = { format: "vaarpapieren-export", formatVersion: 2, appVersion: "1.3.3", exportedAt: "", classes: [], versions: [], files: [], notificationLog: [], settings: {} };
+    const parsed = parseExport(JSON.stringify({ ...v2, seaService: [{ ...s, sign_off: null }, { ...s, id: 2, sign_off: "2026-02-01" }] }));
+    expect(parsed.seaService.map((x) => [x.counts_for_internship, x.planned_sign_off])).toEqual([[1, null], [0, null]]);
+    expect(() => parseExport(JSON.stringify({ ...v2, formatVersion: 3, seaService: [{ ...s, sign_off: null }] }))).toThrow(/sea service/);
   });
 
   it("names the file after the date", () => {
