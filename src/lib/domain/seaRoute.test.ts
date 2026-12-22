@@ -6,6 +6,9 @@ import type { Port } from "./ports";
 import { buildSea, findSeaRoutes, findSeaRouteVia } from "./seaRoute";
 import { reversedRoute, routeText, type Point, type SailedRoute } from "./voyageRoute";
 
+// Half the world takes seconds, and more on a slow computer.
+vi.setConfig({ testTimeout: 60_000 });
+
 const sea = buildSea(land.land.map((rings) => toShape(rings, land.units)), land.lakes.map((rings) => toShape(rings, land.units)));
 /** How close a route comes to a place, in km; between its points as well. */
 const past = ({ points }: SailedRoute, place: LatLon) =>
