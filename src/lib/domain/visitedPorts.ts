@@ -1,5 +1,5 @@
 import { findPort, type Port } from "./ports";
-import { fromPort, samePort, toPort, type PortRef, type Voyage } from "./voyages";
+import { byDeparture, fromPort, isStay, samePort, toPort, type PortRef, type Voyage } from "./voyages";
 
 export interface PortVisit {
   vessel: string;
@@ -25,11 +25,23 @@ export function visitedPorts(voyages: Voyage[], ports: Port[], today: string): V
     known.visits.push(visit);
     if (!known.port && ref.id !== null) [known.ref, known.port] = [ref, findPort(ports, ref.id, ref.name)];
   };
-  const sorted = [...voyages].sort((a, b) => a.departure_date.localeCompare(b.departure_date) || (a.departure_time ?? "").localeCompare(b.departure_time ?? "") || a.id - b.id);
+  const sorted = [...voyages].sort(byDeparture);
   const lastPerVessel = new Map<number, { ref: PortRef; visit: PortVisit }>();
   for (const v of sorted) {
     if (v.departure_date > today) continue;
     const last = lastPerVessel.get(v.vessel_id);
+    if (isStay(v)) {
+      const end = v.arrival_date && v.arrival_date <= today ? v.arrival_date : null;
+      if (last && samePort(last.ref, fromPort(v))) {
+        // Part of the same visit, whose end is only known when a stay started it.
+        if (last.visit.left) last.visit.left = end;
+        continue;
+      }
+      const visit: PortVisit = { vessel: v.vessel_name, arrived: v.departure_date, left: end };
+      add(fromPort(v), visit);
+      lastPerVessel.set(v.vessel_id, { ref: fromPort(v), visit });
+      continue;
+    }
     if (last && samePort(last.ref, fromPort(v))) last.visit.left = v.departure_date;
     else add(fromPort(v), { vessel: v.vessel_name, arrived: null, left: v.departure_date });
     lastPerVessel.delete(v.vessel_id);

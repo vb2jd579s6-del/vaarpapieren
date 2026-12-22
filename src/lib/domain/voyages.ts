@@ -35,7 +35,14 @@ export const toPort = (v: Pick<Voyage, "to_port" | "to_port_id">): PortRef => ({
 /** By name, and by number when both have one: ports can share either. */
 export const samePort = (a: PortRef, b: PortRef) => fold(a.name) === fold(b.name) && (a.id === null || b.id === null || a.id === b.id);
 
-/** Time in a port between two voyages; not stored, but derived from them. */
+/**
+ * The vessel lay still, in dry dock for instance: kept as a voyage of 0 miles that ends in the port
+ * it started from. Its departure and arrival are the start and the end of the stay.
+ */
+export const isStay = (v: Pick<Voyage, "from_port" | "from_port_id" | "to_port" | "to_port_id" | "distance_nm">) =>
+  v.distance_nm === 0 && samePort(fromPort(v), toPort(v));
+
+/** Time in a port: derived from the voyages around it, or filled in by the user (see isStay). */
 export interface PortStay {
   vessel_id: number;
   vessel_name: string;
@@ -45,6 +52,8 @@ export interface PortStay {
   /** Null while still there. */
   to: string | null;
   toTime: string | null;
+  /** What the user filled in; null when derived. */
+  record: Voyage | null;
 }
 
 /** "HH:MM" from "8:30", "08.30" or "0830"; null when it is not a time. */
@@ -56,12 +65,14 @@ export function parseTime(text: string): string | null {
 /** Nautical miles, with at most one decimal; so "1.234" is refused instead of read as 1.2 mile. */
 export function parseDistance(text: string): number | null {
   if (!/^\d{1,5}([.,]\d)?$/.test(text.trim())) return null;
-  const miles = Number(text.trim().replace(",", "."));
-  return miles > 0 ? miles : null;
+  return Number(text.trim().replace(",", "."));
 }
 
-const byDeparture = (a: Voyage, b: Voyage) =>
-  a.departure_date.localeCompare(b.departure_date) || (a.departure_time ?? "").localeCompare(b.departure_time ?? "") || a.id - b.id;
+/** Of two that start on one day, the first is the one that ends first, also when a time is unknown. */
+export const byDeparture = (a: Voyage, b: Voyage) =>
+  a.departure_date.localeCompare(b.departure_date) ||
+  (a.arrival_date ?? "9999").localeCompare(b.arrival_date ?? "9999") ||
+  (a.departure_time ?? "").localeCompare(b.departure_time ?? "") || a.id - b.id;
 
 /** Oldest first, per vessel. */
 function perVessel(voyages: Voyage[]): Voyage[][] {
@@ -77,6 +88,8 @@ const aboard = (services: SeaService[], vesselId: number, date: string) =>
  * Port stays: from arrival to the next departure of the same vessel, but only while aboard. So
  * joining in port starts a stay and signing off ends one. When the next voyage leaves from another
  * port, a voyage is missing and the length of the stay is unknown (see missingVoyages).
+ * A stay the user filled in counts as it is; around it, only time up to a voyage or stay in the same
+ * port is added.
  */
 export function portStays(voyages: Voyage[], services: SeaService[]): PortStay[] {
   const stays: PortStay[] = [];
@@ -84,14 +97,26 @@ export function portStays(voyages: Voyage[], services: SeaService[]): PortStay[]
     list.forEach((v, i) => {
       const { vessel_id, vessel_name } = v;
       const [prev, next] = [list[i - 1], list[i + 1]];
+      const record = null;
+
+      if (isStay(v)) {
+        stays.push({ vessel_id, vessel_name, port: fromPort(v), from: v.departure_date, fromTime: v.departure_time, to: v.arrival_date, toTime: v.arrival_time, record: v });
+        if (!v.arrival_date || !next || next.departure_date === v.arrival_date || !samePort(toPort(v), fromPort(next))) return;
+        const service = aboard(services, vessel_id, v.arrival_date);
+        if (service?.sign_off && service.sign_off < next.departure_date) return;
+        stays.push({ vessel_id, vessel_name, port: toPort(v), from: v.arrival_date, fromTime: v.arrival_time, to: next.departure_date, toTime: next.departure_time, record });
+        return;
+      }
 
       const joined = aboard(services, vessel_id, v.departure_date);
       if (joined && joined.sign_on < v.departure_date && (!prev || (prev.arrival_date ?? prev.departure_date) < joined.sign_on)) {
-        stays.push({ vessel_id, vessel_name, port: fromPort(v), from: joined.sign_on, fromTime: null, to: v.departure_date, toTime: v.departure_time });
+        stays.push({ vessel_id, vessel_name, port: fromPort(v), from: joined.sign_on, fromTime: null, to: v.departure_date, toTime: v.departure_time, record });
       }
 
       if (!v.arrival_date) return;
-      const stay = { vessel_id, vessel_name, port: toPort(v), from: v.arrival_date, fromTime: v.arrival_time };
+      // Straight into a stay in the same port: nothing in between.
+      if (next && isStay(next) && next.departure_date === v.arrival_date && samePort(toPort(v), fromPort(next))) return;
+      const stay = { vessel_id, vessel_name, port: toPort(v), from: v.arrival_date, fromTime: v.arrival_time, record };
       const service = aboard(services, vessel_id, v.arrival_date);
       if (service?.sign_off && (!next || service.sign_off < next.departure_date)) stays.push({ ...stay, to: service.sign_off, toTime: null });
       else if (next && samePort(toPort(v), fromPort(next))) stays.push({ ...stay, to: next.departure_date, toTime: next.departure_time });
@@ -149,7 +174,7 @@ export interface Place {
 /** Where the user was on `date`: at sea, in port, or both on a day of arrival or departure. */
 export function placeOn(voyages: Voyage[], stays: PortStay[], date: string, today: string): Place {
   const until = (start: string, end: string | null) => end ?? (start > today ? start : today);
-  const sailing = voyages.filter((v) => v.departure_date <= date && date <= until(v.departure_date, v.arrival_date));
+  const sailing = voyages.filter((v) => !isStay(v) && v.departure_date <= date && date <= until(v.departure_date, v.arrival_date));
   const inPort = stays.filter((s) => s.from <= date && date <= until(s.from, s.to));
   const latest = <T>(list: T[], start: (item: T) => string) => [...list].sort((a, b) => start(b).localeCompare(start(a)))[0] ?? null;
   return { voyage: latest(sailing, (v) => v.departure_date), stay: latest(inPort, (s) => s.from) };

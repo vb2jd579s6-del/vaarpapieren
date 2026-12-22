@@ -13,7 +13,7 @@ import { formatDate, todayIso } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import type { SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
-import { missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
+import { isStay, missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
 import { visitedPorts } from "../lib/domain/visitedPorts";
 import { voyageStats } from "../lib/domain/voyageStats";
 import { loadPorts } from "../lib/ports";
@@ -24,7 +24,7 @@ type Entry = { start: string; voyage: Voyage; stay?: never } | { start: string; 
 function timeline(voyages: Voyage[], stays: PortStay[]): Entry[] {
   const entries: Entry[] = [
     ...stays.map((stay) => ({ start: `${stay.from} ${stay.fromTime ?? ""}`, stay })),
-    ...voyages.map((voyage) => ({ start: `${voyage.departure_date} ${voyage.departure_time ?? ""}`, voyage })),
+    ...voyages.filter((voyage) => !isStay(voyage)).map((voyage) => ({ start: `${voyage.departure_date} ${voyage.departure_time ?? ""}`, voyage })),
   ];
   // On one day: the arrival in port comes after the voyage that ended there, unless times say otherwise.
   const end = (e: Entry) => (e.stay ? e.stay.to : e.voyage.arrival_date) ?? "9999";
@@ -70,6 +70,16 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
   const { entries, missing, visited, stats } = found;
   const current = services.find((s) => s.sign_on <= today && s.sign_off === null) ?? services[0];
   const v = t.voyages;
+  const actions = (voyage: Voyage) => (
+    <div className="doc-actions">
+      <button className="btn btn-small" onClick={() => setEditing({ voyage })}>
+        {t.actions.edit}
+      </button>
+      <button className="btn btn-small btn-danger-quiet" onClick={() => setDeleting(voyage)}>
+        {t.actions.delete}
+      </button>
+    </div>
+  );
 
   return (
     <div className="sea-time">
@@ -118,10 +128,32 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
               const { stay } = e;
               const length = stayLength(stay, today);
               const known = stay.to !== null || stay.from <= today;
+              const lasted = length.hours !== null ? v.stayHours(length.days, length.hours) : length.days === 0 ? v.sameDay : t.seaTime.days(length.days);
+              const { record } = stay;
+              if (record) {
+                const arrivedElsewhere = missing.get(record.id);
+                return (
+                  <li key={record.id} className="voyage">
+                    <div className="voyage-main">
+                      <strong className="voyage-route">{v.inPort(stay.port.name)}</strong>
+                      <span className="muted">{[stay.vessel_name, known && lasted, record.cargo].filter(Boolean).join(" · ")}</span>
+                      {record.notes && <p className="notes">{record.notes}</p>}
+                      {arrivedElsewhere && <span className="expiry-warning">{v.stay.missing(arrivedElsewhere, stay.port.name)}</span>}
+                    </div>
+                    <dl className="facts">
+                      <dt>{v.stay.from}</dt>
+                      <dd>{when(stay.from, stay.fromTime)}</dd>
+                      <dt>{v.stay.to}</dt>
+                      <dd>{stay.to ? when(stay.to, stay.toTime) : <span className="badge badge-valid">{v.stay.stillThere}</span>}</dd>
+                    </dl>
+                    {actions(record)}
+                  </li>
+                );
+              }
               return (
                 <li key={`stay-${stay.vessel_id}-${stay.from}-${stay.port.name}-${stay.to}`} className="port-stay">
                   <strong>{v.inPort(stay.port.name)}</strong>
-                  {known && <span>{length.hours !== null ? v.stayHours(length.days, length.hours) : length.days === 0 ? v.sameDay : t.seaTime.days(length.days)}</span>}
+                  {known && <span>{lasted}</span>}
                   <span className="muted">{stay.to ? `${when(stay.from, stay.fromTime)} – ${when(stay.to, stay.toTime)}` : v.since(when(stay.from, stay.fromTime))}</span>
                 </li>
               );
@@ -152,14 +184,7 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
                   <dt>{v.arrival}</dt>
                   <dd>{voyage.arrival_date ? when(voyage.arrival_date, voyage.arrival_time) : <span className="badge badge-valid">{v.underWay}</span>}</dd>
                 </dl>
-                <div className="doc-actions">
-                  <button className="btn btn-small" onClick={() => setEditing({ voyage })}>
-                    {t.actions.edit}
-                  </button>
-                  <button className="btn btn-small btn-danger-quiet" onClick={() => setDeleting(voyage)}>
-                    {t.actions.delete}
-                  </button>
-                </div>
+                {actions(voyage)}
               </li>
             );
           })}
@@ -179,7 +204,7 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
 
       {deleting && (
         <ConfirmDialog
-          title={v.deleteTitle}
+          title={isStay(deleting) ? v.stay.deleteTitle : v.deleteTitle}
           confirmLabel={t.remove.confirm}
           danger
           onCancel={() => setDeleting(null)}
@@ -193,7 +218,11 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
             }
           }}
         >
-          <p>{v.deleteMessage(`${deleting.from_port} → ${deleting.to_port}`, formatDate(deleting.departure_date))}</p>
+          <p>
+            {isStay(deleting)
+              ? v.stay.deleteMessage(deleting.from_port, formatDate(deleting.departure_date))
+              : v.deleteMessage(`${deleting.from_port} → ${deleting.to_port}`, formatDate(deleting.departure_date))}
+          </p>
         </ConfirmDialog>
       )}
     </div>

@@ -1,5 +1,5 @@
 import type { VisitedPort } from "./visitedPorts";
-import { stayLength, type PortStay, type StayLength, type Voyage } from "./voyages";
+import { isStay, stayLength, type PortStay, type StayLength, type Voyage } from "./voyages";
 
 export interface VoyageStats {
   ports: number;
@@ -35,8 +35,9 @@ function pastLength(span: Span, today: string): StayLength {
 
 const total = (spans: Span[], today: string) => Math.round(spans.reduce((sum, s) => sum + hoursOf(pastLength(s, today)), 0) / 24);
 
-/** Everything sailed up to and including `today`. */
-export function voyageStats(voyages: Voyage[], stays: PortStay[], visited: VisitedPort[], today: string): VoyageStats {
+/** Everything sailed up to and including `today`; `stays` holds those the user filled in as well. */
+export function voyageStats(all: Voyage[], stays: PortStay[], visited: VisitedPort[], today: string): VoyageStats {
+  const voyages = all.filter((v) => !isStay(v));
   const span = (v: Voyage): Span => ({ from: v.departure_date, fromTime: v.departure_time, to: v.arrival_date, toTime: v.arrival_time });
   const arrived = voyages.filter((v) => v.arrival_date !== null && v.arrival_date <= today);
   const visits = new Map<string, number>();

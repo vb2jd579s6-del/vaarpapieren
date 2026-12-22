@@ -69,6 +69,9 @@ formulier. Het tabblad Reizen komt in 1.5.
       Daarom test `cargo test` de migraties nu met dezelfde SQLite als de app. Mislukt een migratie
       toch, dan toont de app een melding in plaats van stil door te gaan.
 - [x] Uitgebracht als 1.5.0 op 22 december 2026.
+- [x] Na 1.5.0, op verzoek: een verblijf in de haven invullen (droogdok) en 0 zeemijl. Een verblijf
+      wordt bewaard als reis van 0 zeemijl naar dezelfde haven, dus zonder migratie, en telt als
+      haventijd. Gaat mee met de volgende release.
 
 ## 1.6 — haven van dichtbij
 - Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:

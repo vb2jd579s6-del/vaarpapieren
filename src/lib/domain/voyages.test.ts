@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SeaService } from "./seaTime";
-import { missingVoyages, overlapping, parseDistance, parseTime, placeOn, portStays, stayLength, type Voyage } from "./voyages";
+import { isStay, missingVoyages, overlapping, parseDistance, parseTime, placeOn, portStays, stayLength, type Voyage } from "./voyages";
 
 const service = (on: string, off: string | null, vessel = 1): SeaService => ({
   id: 1, vessel_id: vessel, vessel_name: "MV Test", vessel_type: null, imo_number: null, rank: null, sign_on: on, sign_off: off, notes: null,
@@ -58,6 +58,51 @@ describe("port stays", () => {
   });
 });
 
+describe("a stay the user filled in", () => {
+  const lay = (port: string, from: string, to: string | null) => voyage(port, from, port, to, { distance_nm: 0, notes: "Dry dock" });
+  const before = voyage("Rotterdam", "2026-11-03", "Hamburg", "2026-11-05", { distance_nm: 300 });
+  const after = voyage("Hamburg", "2026-11-20", "Oslo", null);
+  const dock = lay("Hamburg", "2026-11-08", "2026-11-18");
+
+  it("is a voyage of 0 miles that ends where it started", () => {
+    expect(isStay(dock)).toBe(true);
+    // A trip out and back, one without a distance, and one between two places.
+    expect([{ ...dock, distance_nm: 12 }, { ...dock, distance_nm: null }, { ...dock, to_port: "Kiel" }].map(isStay)).toEqual([false, false, false]);
+  });
+  it("counts as it is, with the time in port around it up to a known voyage", () => {
+    expect(short([after, dock, before], [service("2026-11-03", null)])).toEqual([
+      ["Hamburg", "2026-11-05", "2026-11-08"], ["Hamburg", "2026-11-08", "2026-11-18"], ["Hamburg", "2026-11-18", "2026-11-20"],
+    ]);
+    expect(portStays([before, dock], []).map((s) => s.record?.notes ?? null)).toEqual([null, "Dry dock"]);
+    // Nothing is made up on its own: not before it, and not after it.
+    expect(short([dock], [service("2026-11-01", null)])).toEqual([["Hamburg", "2026-11-08", "2026-11-18"]]);
+    expect(short([lay("Hamburg", "2026-11-08", null)], [])).toEqual([["Hamburg", "2026-11-08", null]]);
+    // Signed off after it: the time until a later voyage was not spent aboard.
+    expect(short([dock, after], [service("2026-11-01", "2026-11-19")])).toEqual([["Hamburg", "2026-11-08", "2026-11-18"]]);
+  });
+  it("leaves no empty stays when it starts on arrival and ends on departure, also without times", () => {
+    const whole = lay("Hamburg", "2026-11-05", "2026-11-20");
+    expect(short([before, whole, after], [service("2026-11-03", null)])).toEqual([["Hamburg", "2026-11-05", "2026-11-20"]]);
+    // Arriving and docking on the day of departure: the voyage comes first, whichever was entered first.
+    const docked = lay("Hamburg", "2026-11-03", "2026-11-09");
+    const trip = voyage("Rotterdam", "2026-11-03", "Hamburg", "2026-11-03");
+    expect(missingVoyages([docked, trip], [service("2026-11-01", null)]).size).toBe(0);
+  });
+  it("reports a missing voyage before it", () => {
+    const elsewhere = lay("Kiel", "2026-11-08", "2026-11-18");
+    expect([...missingVoyages([before, elsewhere], [service("2026-11-03", null)])]).toEqual([[elsewhere.id, "Hamburg"]]);
+  });
+  it("is time in port on the calendar, not at sea", () => {
+    const list = [before, dock, after];
+    const place = placeOn(list, portStays(list, []), "2026-11-10", TODAY);
+    expect([place.voyage, place.stay?.port.name]).toEqual([null, "Hamburg"]);
+  });
+  it("cannot overlap with a voyage", () => {
+    expect(overlapping([dock], { vessel_id: 1, departure_date: "2026-11-10", arrival_date: "2026-11-12" }, null)).toBe(dock);
+    expect(overlapping([dock], { vessel_id: 1, departure_date: "2026-11-18", arrival_date: "2026-11-20" }, null)).toBeUndefined();
+  });
+});
+
 describe("place on a day", () => {
   const list = [voyage("A", "2026-12-10", "B", "2026-12-12"), voyage("B", "2026-12-14", "C", null)];
   const stays = portStays(list, [service("2026-12-08", null)]);
@@ -89,7 +134,7 @@ describe("voyage input", () => {
   it("reads times and distances", () => {
     expect(["8:30", "08.30", "0830", "23:59"].map(parseTime)).toEqual(["08:30", "08:30", "08:30", "23:59"]);
     expect(["24:00", "12:60", "8", "abc", ""].map(parseTime)).toEqual([null, null, null, null, null]);
-    expect(["250", "8288,5", "12.5"].map(parseDistance)).toEqual([250, 8288.5, 12.5]);
-    expect(["1.234", "0", "-5", "", "x"].map(parseDistance)).toEqual([null, null, null, null, null]);
+    expect(["250", "8288,5", "12.5", "0"].map(parseDistance)).toEqual([250, 8288.5, 12.5, 0]);
+    expect(["1.234", "-5", "", "x"].map(parseDistance)).toEqual([null, null, null, null]);
   });
 });

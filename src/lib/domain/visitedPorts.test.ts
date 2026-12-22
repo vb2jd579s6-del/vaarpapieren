@@ -37,6 +37,17 @@ describe("visited ports", () => {
       ["Ergens", null, [["2026-11-03", null]]],
     ]);
   });
+  it("makes a stay part of the visit, or a visit of its own", () => {
+    const lay = (from: string, to: string | null): Voyage => ({ ...voyage(["Hamburg", 2], from, ["Hamburg", 2], to), distance_nm: 0 });
+    const a = voyage(["Rotterdam", 1], "2026-11-01", ["Hamburg", 2], "2026-11-03");
+    const b = voyage(["Hamburg", 2], "2026-11-20", ["Oslo", 3], null);
+    const hamburg = (voyages: Voyage[]) => list(voyages).find((x) => x[0] === "Hamburg")![2];
+    expect(hamburg([a, lay("2026-11-05", "2026-11-15"), b])).toEqual([["2026-11-03", "2026-11-20"]]);
+    expect(hamburg([a, lay("2026-11-05", "2026-11-15")])).toEqual([["2026-11-03", null]]);
+    expect(hamburg([lay("2026-11-05", "2026-11-15")])).toEqual([["2026-11-05", "2026-11-15"]]);
+    expect(hamburg([lay("2026-11-05", "2026-11-10"), lay("2026-11-10", null)])).toEqual([["2026-11-05", null]]);
+    expect(hamburg([lay("2026-11-05", "2026-11-15"), b])).toEqual([["2026-11-05", "2026-11-20"]]);
+  });
   it("tells ports with the same number apart", () => {
     expect(list([voyage(["Lekki", 7], "2026-11-01", ["Escravos", 7], "2026-11-02")]).map((x) => x[1])).toEqual(["Escravos", "Lekki"]);
   });

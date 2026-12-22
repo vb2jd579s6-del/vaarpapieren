@@ -51,6 +51,15 @@ describe("voyage statistics", () => {
     ]);
     expect(s).toMatchObject({ ports: 3, withoutCountry: 1, longest: { voyage: { to_port: "Hamburg" } } });
   });
+  it("counts a stay as time in port only", () => {
+    const s = stats([
+      voyage("Rotterdam", "2026-11-01", "Hamburg", "2026-11-03", { distance_nm: 300 }),
+      voyage("Hamburg", "2026-11-05", "Hamburg", "2026-11-25", { distance_nm: 0 }),
+      voyage("Hamburg", "2026-11-25", "Moerdijk", "2026-11-28"),
+      voyage("Moerdijk", "2026-11-28", "Moerdijk", null, { distance_nm: 0 }),
+    ]);
+    expect(s).toMatchObject({ ports: 3, arrived: 2, withMiles: 1, miles: 300, daysAtSea: 5, daysInPort: 2 + 20 + 24, longest: { voyage: { to_port: "Moerdijk" } } });
+  });
   it("is empty without voyages", () => {
     expect(voyageStats([], [], [], TODAY)).toMatchObject({ ports: 0, countries: [], arrived: 0, miles: 0, daysAtSea: 0, daysInPort: 0, longest: null });
   });
