@@ -214,7 +214,14 @@ als de gebruiker erom vraagt.
       - Geen bruikbare, of alleen een nagebootste? Dan tekent de processor, eenvoudiger en zonder
         animaties. De app opent altijd.
       - Valt de grafische kaart tijdens gebruik weg (slaapstand, nieuwe driver, dock eraf)? Opnieuw kijken.
-      - Bij Instellingen staat welke kaart in gebruik is, met een keuze om het zelf te bepalen.
+- [ ] Op verzoek, bij Instellingen → Weergave (met erbij welke grafische kaart in gebruik is):
+      - **Tekenen met:** Automatisch (standaard), Grafische kaart of Processor.
+      - **Detail:** Automatisch (standaard), Hoog, Middel of Laag. Lager betekent een lagere resolutie van
+        de bol en de kaarten, minder kustpunten, kleinere foto's en geen animaties. Tekst en knoppen
+        blijven altijd scherp, en havens, routes en ligplaatsen blijven allemaal zichtbaar.
+      - Een keuze werkt meteen, zonder herstarten, en geldt alleen voor deze computer (niet in de export).
+      - Loopt het tekenen na een keuze vast, dan start de app de volgende keer weer op Automatisch en
+        zegt dat erbij. Blijft het haperen, dan stelt de app zelf een lager detail voor.
 - [ ] Alleen tekenen als er iets verandert, zodat de accu niet leegloopt.
 - [ ] Bestaande gegevens en exports blijven werken; bijwerken gaat via "Zoek naar updates".
 - [ ] Fouten en onderdelen die nog niet goed werken, verzameld uit 1.4 t/m 1.6.
