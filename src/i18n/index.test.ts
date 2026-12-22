@@ -14,9 +14,9 @@ describe("i18n", () => {
   afterEach(() => setLanguage(DEFAULT_LANGUAGE));
 
   it("switches the live texts", () => {
-    expect(t.tabs.overview).toBe("Overzicht");
+    expect(t.tabs.overview).toBe("Papieren");
     setLanguage("en");
-    expect(t.tabs.overview).toBe("Overview");
+    expect(t.tabs.overview).toBe("Documents");
     expect(t.expiry.validFor(3)).toBe("valid for 3 more days");
   });
 
