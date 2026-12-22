@@ -397,6 +397,32 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .port-options li[aria-selected="true"] { background: var(--border); }
 .port-options .muted { text-align: right; font-size: 13px; }
 
+.voyage-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+/* World map */
+.world-map-page { display: flex; flex-direction: column; gap: 8px; }
+.world-map { position: relative; height: max(360px, calc(100vh - 170px)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.world-map:active { cursor: grabbing; }
+.world-map canvas { display: block; width: 100%; height: 100%; }
+.map-port { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.map-port i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 2px var(--accent-contrast); }
+.map-port.selected i { background: var(--course); }
+.map-port:focus-visible { outline: 2px solid var(--course); outline-offset: 1px; border-radius: 50%; }
+.map-port span { position: absolute; line-height: 18px; white-space: nowrap; font-size: 14px; font-weight: 600; color: #ffffff; text-shadow: 0 0 3px #04100f, 0 0 3px #04100f, 0 1px 6px #04100f; }
+.map-port .below { top: 23px; }
+.map-port .above { bottom: 23px; }
+.map-port .right { left: 23px; }
+.map-port .left { right: 23px; }
+.map-port.selected, .map-port:hover { z-index: 1; }
+.map-buttons { position: absolute; z-index: 2; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; }
+.map-buttons .icon-btn { background: var(--surface); border: 1px solid var(--border); font-size: 20px; }
+.map-buttons .icon-btn:disabled { opacity: 0.5; background: var(--surface); }
+.map-card { position: absolute; z-index: 2; left: 12px; bottom: 12px; width: min(300px, calc(100% - 24px)); padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; cursor: auto; font-size: 14px; }
+.map-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.map-card header strong { font-size: 17px; font-weight: 600; }
+.map-card ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.map-credits { position: absolute; right: 8px; bottom: 6px; margin: 0; font-size: 12px; color: var(--text-muted); text-shadow: 0 0 3px #04100f, 0 0 3px #04100f; pointer-events: none; }
+
 /* Career: requirements */
 .requirements { display: flex; flex-direction: column; gap: 12px; }
 .requirements > p { margin: 0; }
@@ -440,6 +466,7 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .scale-done { fill: var(--accent); }
 .scale-tick { stroke: #6f9596; stroke-width: 1.5; }
 .scale-now { stroke: var(--course); stroke-width: 4; }
+.start-place::first-letter { text-transform: uppercase; }
 .readings { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin: 0; }
 .readings dt { color: var(--text-muted); }
 .readings dd { margin: 2px 0 0; font-size: 19px; font-weight: 600; }

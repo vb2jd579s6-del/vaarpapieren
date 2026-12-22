@@ -149,7 +149,7 @@ export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
             </button>
           </>
         )}
-        {here && <p className="muted">{here}</p>}
+        {here && <p className="muted start-place">{here}</p>}
         {status?.period && (
           <WhatIf
             key={status.period.id}
