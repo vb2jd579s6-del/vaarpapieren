@@ -6,6 +6,8 @@ Download WPI.zip from https://msi.nga.mil/Publications/WPI, unpack it and run:
 
     python3 -I scripts/build-ports.py path/to/UpdatedPub150.csv
 
+Without that file, the ports of the index stay as they are and only extra-ports.csv is read again.
+
 Ports missing there come from extra-ports.csv: chosen by hand, positions from Wikidata (CC0). Their
 id is minus the Wikidata number, so it never looks like a World Port Index number. The sizes in that
 file are our own estimate.
@@ -38,34 +40,38 @@ SPELLINGS = {
 
 clean = lambda text: " ".join(text.split())
 
-with open(sys.argv[1], encoding="utf-8-sig", newline="") as f:
-    rows = list(csv.DictReader(f))
+def read_index(path):
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
 
-prefixes = collections.defaultdict(collections.Counter)
-for r in rows:
-    code = r["UN/LOCODE"].replace(" ", "")
-    if len(code) == 5:
-        prefixes[r["Country Code"]][code[:2]] += 1
-country = {name: COUNTRIES.get(name) or prefixes[name].most_common(1)[0][0] for name in {r["Country Code"] for r in rows}}
+    prefixes = collections.defaultdict(collections.Counter)
+    for r in rows:
+        code = r["UN/LOCODE"].replace(" ", "")
+        if len(code) == 5:
+            prefixes[r["Country Code"]][code[:2]] += 1
+    country = {name: COUNTRIES.get(name) or prefixes[name].most_common(1)[0][0] for name in {r["Country Code"] for r in rows}}
 
-ports, seen = [], {}
-for r in rows:
-    port_id, name, cc = int(float(r["World Port Index Number"])), clean(r["Main Port Name"]), country[r["Country Code"]]
-    lat, lon = round(float(r["Latitude"]), 4), round(float(r["Longitude"]), 4)
-    assert name and -90 <= lat <= 90 and -180 <= lon <= 180, r
-    twin = seen.get(port_id)
-    if twin and [round(x, 2) for x in twin[5:7]] == [round(lat, 2), round(lon, 2)]:
-        twin[2] = "; ".join(filter(None, [twin[2], name]))  # the same port under another spelling
-        continue
-    locode = r["UN/LOCODE"].replace(" ", "")
-    if len(locode) != 5 or locode[:2] != cc:  # a few are typing errors
-        locode = ""
-    others = [o for o in map(clean, (r["Alternate Port Name"] + ";" + SPELLINGS.pop(port_id, "")).split(";")) if o and o.lower() != name.lower()]
-    port = [port_id, name, "; ".join(others), cc, locode, lat, lon, SIZES[r["Harbor Size"].strip()]]
-    seen[port_id] = port
-    ports.append(port)
+    ports, seen = [], {}
+    for r in rows:
+        port_id, name, cc = int(float(r["World Port Index Number"])), clean(r["Main Port Name"]), country[r["Country Code"]]
+        lat, lon = round(float(r["Latitude"]), 4), round(float(r["Longitude"]), 4)
+        assert name and -90 <= lat <= 90 and -180 <= lon <= 180, r
+        twin = seen.get(port_id)
+        if twin and [round(x, 2) for x in twin[5:7]] == [round(lat, 2), round(lon, 2)]:
+            twin[2] = "; ".join(filter(None, [twin[2], name]))  # the same port under another spelling
+            continue
+        locode = r["UN/LOCODE"].replace(" ", "")
+        if len(locode) != 5 or locode[:2] != cc:  # a few are typing errors
+            locode = ""
+        others = [o for o in map(clean, (r["Alternate Port Name"] + ";" + SPELLINGS.pop(port_id, "")).split(";")) if o and o.lower() != name.lower()]
+        port = [port_id, name, "; ".join(others), cc, locode, lat, lon, SIZES[r["Harbor Size"].strip()]]
+        seen[port_id] = port
+        ports.append(port)
 
-assert not SPELLINGS, f"numbers that no longer exist: {SPELLINGS}"
+    assert not SPELLINGS, f"numbers that no longer exist: {SPELLINGS}"
+    return ports
+
+ports = read_index(sys.argv[1]) if len(sys.argv) > 1 else [p for p in json.loads(OUT.read_text(encoding="utf-8")) if p[0] > 0]
 
 with open(pathlib.Path(__file__).with_name("extra-ports.csv"), encoding="utf-8", newline="") as f:
     for r in csv.DictReader(f):

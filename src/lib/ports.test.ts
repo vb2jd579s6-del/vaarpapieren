@@ -44,6 +44,11 @@ describe("port list", () => {
     expect((await names("moerdijk"))[0]).toBe("Moerdijk");
   });
 
+  it("has the river ports on the Rhine and the Trent, also under their Dutch name", async () => {
+    const wanted = { Duisburg: "Duisburg", sturzelberg: "Stürzelberg", Keulen: "Köln", Straatsburg: "Strasbourg", Bazel: "Basel", Luik: "Liège", Neuss: "Neuss", Goole: "Goole", Flixborough: "Flixborough", DEDUI: "Duisburg" };
+    for (const [text, name] of Object.entries(wanted)) expect((await names(text))[0]).toBe(name);
+  });
+
   it("places Rotterdam where it is", async () => {
     const [port] = searchPorts(await loadPorts(), "rotterdam", countryName);
     expect(port).toMatchObject({ country: "NL", locode: "NLRTM", size: 4 });
