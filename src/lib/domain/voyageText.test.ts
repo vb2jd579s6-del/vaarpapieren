@@ -6,7 +6,7 @@ import { PORT_ALIASES, readVoyageText } from "./voyageText";
 
 const ports = (rows as PortRow[]).map(portFrom);
 const TODAY = "2026-12-22";
-const vessel = (id: number, name: string): Vessel => ({ id, name, vessel_type: null, imo_number: null, created_at: "", updated_at: "" });
+const vessel = (id: number, name: string): Vessel => ({ id, name, vessel_type: null, imo_number: null, length_m: null, breadth_m: null, created_at: "", updated_at: "" });
 const vessels = [vessel(1, "MV Noordzee"), vessel(2, "MV Rotterdam")];
 const read = (text: string) => readVoyageText(text, ports, vessels, TODAY);
 /** "Rotterdam 2026-09-01 08:00 > Hamburg 2026-09-03", or "= Hamburg 2026-09-03 > 2026-09-05" for a stay; "?" is not told. */

@@ -112,7 +112,7 @@ function splitVessels(services: SeaService[]): { vessels: Vessel[]; seaService: 
   for (const s of order) {
     let vessel = findVessel(vessels, s.vessel_name, s.imo_number);
     if (!vessel) {
-      vessel = { id: vessels.length + 1, name: s.vessel_name.trim(), vessel_type: null, imo_number: s.imo_number?.trim() || null, created_at: s.created_at, updated_at: s.updated_at };
+      vessel = { id: vessels.length + 1, name: s.vessel_name.trim(), vessel_type: null, imo_number: s.imo_number?.trim() || null, length_m: null, breadth_m: null, created_at: s.created_at, updated_at: s.updated_at };
       vessels.push(vessel);
     }
     vessel.vessel_type ??= s.vessel_type;

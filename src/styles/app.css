@@ -434,7 +434,7 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .map-buttons .icon-btn:disabled { opacity: 0.5; background: var(--surface); }
 /* The source stays readable next to the card of a port. */
 .map-bottom { position: absolute; z-index: 2; left: 12px; right: 8px; bottom: 6px; display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
-.map-card { flex: 0 1 300px; margin-bottom: 6px; pointer-events: auto; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; cursor: auto; font-size: 14px; }
+.map-card { flex: 0 0 min(310px, 100%); box-sizing: border-box; margin-bottom: 6px; pointer-events: auto; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; cursor: auto; font-size: 14px; }
 .map-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .map-card header strong { font-size: 17px; font-weight: 600; }
 .map-card ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -445,6 +445,31 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .globe.drawn .map-port span, .globe.drawn .map-credits { padding: 0 7px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 88%, transparent); text-shadow: none; }
 /* What a map would cover, before downloading it: the white strip on the globe, and this white bar. */
 .map-plan { position: absolute; z-index: 3; top: 58px; right: 12px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; padding: 10px 14px; border-radius: var(--radius); background: #ffffff; color: #10201f; box-shadow: var(--shadow); font-weight: 600; cursor: auto; }
+.map-card { max-height: calc(max(360px, 100vh - 170px) - 90px); overflow-y: auto; }
+.map-card .visit { padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.map-card .visit:hover { text-decoration: underline; }
+.berths { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 8px; padding-left: 10px; border-left: 2px solid var(--course); }
+.berth { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.berth .muted { font-weight: 400; }
+.berth:hover { text-decoration: underline; }
+.berth-form { gap: 10px; }
+.berth-form .row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.berth-form .input { width: 100%; min-width: 0; padding: 7px 10px; }
+.berth-buttons { position: sticky; bottom: -14px; margin: 0 -16px -14px; padding: 8px 16px 14px; background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.berth-save { display: flex; gap: 6px; margin-left: auto; }
+/* The vessels at their berths, over the map and under the names of the ports. */
+.map-ships { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.map-ship { pointer-events: auto; cursor: pointer; outline: none; }
+.map-ship path { fill: #7d898c; stroke: #ffffff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.map-ship.earlier { opacity: 0.55; }
+.map-ship.draft { cursor: move; }
+.map-ship.draft path { stroke: var(--course); stroke-width: 2.5; }
+.map-ship.draft:focus-visible path { stroke-width: 4; }
+.ship-hold { fill: transparent; }
+.ship-arm { stroke: var(--course); stroke-width: 2; }
+.ship-handle { fill: var(--course); stroke: #ffffff; stroke-width: 2; pointer-events: auto; cursor: grab; }
+.ship-route { fill: none; stroke: var(--course); stroke-width: 2; stroke-dasharray: 5 5; }
+.ship-number { fill: #ffffff; stroke: #10201f; stroke-width: 3; paint-order: stroke; font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .map-plan-buttons { display: flex; gap: 8px; }
 .port-maps { list-style: none; margin: 0; padding: 0; }
 .port-maps li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }

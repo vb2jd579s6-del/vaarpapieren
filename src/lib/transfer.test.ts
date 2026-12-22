@@ -24,8 +24,8 @@ async function filledDb() {
   await setSetting(db, "notification_thresholds", "[30,7]");
   await setSetting(db, "internship_period", "2026-09-01/2027-01-31");
   await setSetting(db, "activated", "1");
-  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456" }), rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
-  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MV Nu", vessel_type: null, imo_number: null }), rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
+  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456", length_m: null, breadth_m: null }), rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
+  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MV Nu", vessel_type: null, imo_number: null, length_m: null, breadth_m: null }), rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
   await addVoyage(db, {
     vessel_id: 2, from_port: "Rotterdam", from_port_id: 31140, to_port: "Moerdijk", to_port_id: null, departure_date: "2026-10-01", departure_time: "08:30",
     arrival_date: "2026-10-02", arrival_time: null, distance_nm: 40.5, cargo: "Containers", notes: null,
@@ -94,7 +94,7 @@ describe("export and import", () => {
     const parsed = parseExport(JSON.stringify(v1));
     expect(parsed.seaService).toEqual([]);
     const db = createTestDb();
-    await addSeaService(db, { vessel_id: await addVessel(db, { name: "Oud", vessel_type: null, imo_number: null }), rank: null, sign_on: "2020-01-01", sign_off: null, notes: null });
+    await addSeaService(db, { vessel_id: await addVessel(db, { name: "Oud", vessel_type: null, imo_number: null, length_m: null, breadth_m: null }), rank: null, sign_on: "2020-01-01", sign_off: null, notes: null });
     await replaceWithImport(db, parsed);
     expect(await listSeaService(db)).toEqual([]);
   });

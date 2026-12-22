@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { language, t } from "../i18n";
-import { formatDate } from "../lib/domain/dates";
+import { getDb } from "../lib/db/connection";
+import { addBerth, deleteBerth, updateBerth, type BerthInput } from "../lib/db/berths";
+import { updateVessel } from "../lib/db/vessels";
+import { berthsPerVisit, isWithin, MAX_BREADTH, MAX_LENGTH, metresPerPixel, parseHeading, parseMetres, shifted, shipView, type Berth } from "../lib/domain/berths";
+import { formatDate, parseDisplayDate, todayIso } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import {
   between, circleRing, CONTINENT_RADIUS, distance, dragBy, fitView, fromMercator, limitView, MAP_REACH, maxRadius, moveBy, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
@@ -9,12 +13,17 @@ import {
 } from "../lib/domain/globe";
 import { areaPoints, areaView, closeView, DRAWN_FROM, mapId, type MapArea } from "../lib/domain/portMap";
 import { PHOTO_KINDS, photoSource, type PhotoSource } from "../lib/domain/portPhoto";
+import type { Vessel } from "../lib/domain/vessels";
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
+import { parseTime } from "../lib/domain/voyages";
 import { drawPortMap, MAP_LAND, MAP_SEA, type Box, type Circle } from "../lib/drawPortMap";
 import { drawPortPhoto } from "../lib/drawPortPhoto";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
 import { answerQuestion, cancelPortMap, downloadPlan, findPortMaps, leavePortMaps, onPortMaps, photoPlan, planPortMap, planPortPhoto, portMaps, readPortMap, stopPortMap, type SavedPhoto } from "../lib/portMaps";
 import { countryName } from "../lib/ports";
+import { BerthForm, checkBerth, draftSize, hasSize, type BerthDraft, type BerthErrors } from "./BerthForm";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { Ships, type Ship } from "./Ships";
 
 interface Place extends VisitedPort {
   port: Port;
@@ -272,8 +281,21 @@ function selectedId(places: Place[], selected: string | null): string | null {
   return place ? mapId(place.port) : null;
 }
 
+const berthTime = (b: Berth) => t.voyages.since([formatDate(b.since_date), b.since_time].filter(Boolean).join(" "));
+
+/** The card of a port, with its margin: a vessel to place is shown next to it. */
+const CARD_WIDTH = 330;
+
+interface GlobeProps {
+  visited: VisitedPort[];
+  berths: Berth[];
+  vessels: Vessel[];
+  /** A berth or the size of a vessel was changed. */
+  onChange: () => Promise<void>;
+}
+
 /** A globe in grey to turn around, lit up around every port the user has been to. */
-export function Globe({ visited }: { visited: VisitedPort[] }) {
+export function Globe({ visited, berths, vessels, onChange }: GlobeProps) {
   const m = t.voyages.globe;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -285,6 +307,14 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const [ready, setReady] = useState(0);
   /** Whether the photos of ports are shown, or the drawn maps beneath them. */
   const [photos, setPhotos] = useState(true);
+  /** The visit whose berths are shown, of the chosen port: the newest is 0. */
+  const [visit, setVisit] = useState(0);
+  const [allVisits, setAllVisits] = useState(false);
+  const [draft, setDraft] = useState<BerthDraft | null>(null);
+  const [errors, setErrors] = useState<BerthErrors>({});
+  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const animation = useRef(0);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -355,6 +385,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
       return [e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2] as const;
     };
     const onWheel = (e: WheelEvent) => {
+      if ((e.target as Element).closest(".map-card")) return; // may have to scroll itself
       e.preventDefault();
       const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       zoomBy(Math.exp(-e.deltaY * lines * (e.ctrlKey ? 0.01 : 0.002)), ...fromMiddle(e));
@@ -395,8 +426,13 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     animation.current = requestAnimationFrame(step);
   };
 
+  const select = (key: string | null) => {
+    setSelected(key);
+    setVisit(0);
+    setAllVisits(false);
+  };
   const choose = (place: Place) => {
-    setSelected(place.key);
+    select(place.key);
     if (view) moveTo({ lat: place.port.lat, lon: place.port.lon, radius: view.radius < CONTINENT_RADIUS * 0.7 ? CONTINENT_RADIUS : view.radius });
   };
 
@@ -428,8 +464,91 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     if (view && !chosen?.area) moveTo({ ...view, radius: Math.min(view.radius, CONTINENT_RADIUS) });
   };
 
+  const perVisit = useMemo(() => new Map(places.map((p) => [p.key, berthsPerVisit(berths, p.port, p.visits)])), [places, berths]);
+  const vesselOf = (id: number) => vessels.find((v) => v.id === id)!;
+  /** In every port with a map: the chosen visit, or else the last one with a berth. */
+  const ships = places.flatMap((place): Ship[] => {
+    const lists = perVisit.get(place.key)!;
+    const list = place.strip.length === 0 ? [] : ((place.key === selected ? lists[visit] : lists.find((l) => l.length > 0)) ?? []);
+    return list.flatMap((b, i): Ship[] => {
+      const vessel = vesselOf(b.vessel_id);
+      if (b.id === draft?.id || !hasSize(vessel)) return [];
+      const label = [vessel.name, b.name, berthTime(b)].filter(Boolean).join(", ");
+      return [{ key: String(b.id), label, lat: b.lat, lon: b.lon, heading: b.heading, length: vessel.length_m!, breadth: vessel.breadth_m!, number: list.length > 1 ? i + 1 : null, last: i === list.length - 1 }];
+    });
+  });
+
+  /** How far right of the middle a vessel to place is shown, clear of the form. */
+  const aside = size ? Math.max(0, Math.min(CARD_WIDTH / 2, CARD_WIDTH + 100 - size.width / 2)) : 0;
+  const beside = (from: View): LatLon => shifted(from, from, aside, 0) ?? from;
+  /** Opens the form for a berth, or for a new one: at the previous berth, or where one is looking. */
+  const place = (at: Place, index: number, berth: Berth | null) => {
+    if (!view || !size) return;
+    const [stayed, list] = [at.visits[index], perVisit.get(at.key)![index]];
+    const vessel = vesselOf(stayed.vessel_id);
+    const from = berth ?? list[list.length - 1];
+    const { length } = draftSize(vessel, { length: "", breadth: "" });
+    const near = metresPerPixel(view) < length / 40 && at.strip.some((point) => distance(view, point) <= MAP_REACH);
+    const { lat, lon } = from ?? (near ? beside(view) : at.port);
+    const heading = Math.round(from?.heading ?? 90) % 360;
+    const today = todayIso();
+    const date = berth?.since_date ?? (from ? (isWithin(stayed, today) ? today : from.since_date) : (stayed.arrived ?? stayed.left));
+    setErrors({});
+    setSaveError(null);
+    setDraft({ id: berth?.id ?? null, visit: stayed, lat, lon, heading, headingText: String(heading), date: formatDate(date), time: berth?.since_time ?? "", name: berth?.name ?? "", length: "", breadth: "" });
+    if (from || !near) {
+      const close = shipView({ lat, lon }, length);
+      moveTo({ ...close, ...(shifted(close, close, -aside, 0) ?? {}) });
+    }
+  };
+  const openShip = (key: string) => {
+    for (const at of places) {
+      const index = perVisit.get(at.key)!.findIndex((list) => list.some((b) => String(b.id) === key));
+      if (index < 0) continue;
+      if (at.key !== selected) select(at.key);
+      setVisit(index);
+      return place(at, index, perVisit.get(at.key)![index].find((b) => String(b.id) === key)!);
+    }
+  };
+  const change = (patch: Partial<BerthDraft>) => {
+    setDraft((d) => d && { ...d, ...patch });
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([field]) => !(field in patch))));
+  };
+  const store = async (action: () => Promise<void>) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await action();
+      await onChange();
+      setDraft(null);
+    } catch (err) {
+      setSaveError(t.common.error(String(err)));
+    } finally {
+      setSaving(false);
+      setDeleting(false);
+    }
+  };
+  const saveBerth = () => {
+    const at = places.find((p) => p.key === selected);
+    if (!draft || !at) return;
+    const vessel = vesselOf(draft.visit.vessel_id);
+    const found = checkBerth(draft, vessel);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    void store(async () => {
+      const db = await getDb();
+      if (!hasSize(vessel)) await updateVessel(db, vessel.id, { ...vessel, length_m: vessel.length_m ?? parseMetres(draft.length, MAX_LENGTH), breadth_m: vessel.breadth_m ?? parseMetres(draft.breadth, MAX_BREADTH) });
+      const input: BerthInput = {
+        vessel_id: vessel.id, port: at.port.name, port_id: at.port.id, since_date: parseDisplayDate(draft.date)!, since_time: draft.time.trim() ? parseTime(draft.time) : null,
+        name: draft.name.trim() || null, lat: draft.lat, lon: draft.lon, heading: parseHeading(draft.headingText)!,
+      };
+      if (draft.id === null) await addBerth(db, input);
+      else await updateBerth(db, draft.id, input);
+    });
+  };
+
   const onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button, .map-card, .map-plan")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, .map-card, .map-plan, .map-ship")) return;
     cancelAnimationFrame(animation.current);
     drag.current = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -498,6 +617,16 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
         onPointerCancel={onPointerEnd}
       >
         <canvas ref={canvas} aria-hidden="true" />
+        {view && size && drawnMap && (
+          <Ships
+            view={view}
+            size={size}
+            ships={ships}
+            draft={draft && { key: "draft", label: vesselOf(draft.visit.vessel_id).name, ...draftSize(vesselOf(draft.visit.vessel_id), draft), lat: draft.lat, lon: draft.lon, heading: draft.heading, number: null, last: true }}
+            onOpen={openShip}
+            onDraft={(moved) => change(moved.heading === undefined ? moved : { ...moved, headingText: String(moved.heading) })}
+          />
+        )}
         {markers.map((p) => (
           <button
             key={p.key}
@@ -505,6 +634,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
             style={{ transform: `translate(-50%, -50%) translate(${p.x}px, ${p.y}px)` }}
             aria-label={`${p.name}, ${countryName(p.place.port.country)}`}
             aria-pressed={p.key === selected}
+            disabled={draft !== null}
             title={p.name}
             onClick={() => choose(p.place)}
           >
@@ -621,11 +751,24 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
         )}
 
         <div className="map-bottom">
-          {chosen && (
+          {chosen && draft && (
+            <BerthForm
+              draft={draft}
+              vessel={vesselOf(draft.visit.vessel_id)}
+              errors={errors}
+              busy={saving}
+              onChange={change}
+              onBring={() => view && change(beside(view))}
+              onDelete={() => setDeleting(true)}
+              onCancel={() => setDraft(null)}
+              onSave={saveBerth}
+            />
+          )}
+          {chosen && !draft && (
             <div className="map-card">
               <header>
                 <strong>{chosen.port.name}</strong>
-                <button className="icon-btn small" aria-label={m.close} onClick={() => setSelected(null)}>
+                <button className="icon-btn small" aria-label={m.close} onClick={() => select(null)}>
                   ✕
                 </button>
               </header>
@@ -633,13 +776,35 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
                 {countryName(chosen.port.country)} · {m.visits(chosen.visits.length)}
               </span>
               <ul>
-                {chosen.visits.slice(0, VISITS_SHOWN).map((v, i) => (
-                  <li key={i}>
-                    {visitText(v)} <span className="muted">{v.vessel}</span>
-                  </li>
-                ))}
+                {chosen.visits.slice(0, allVisits ? undefined : VISITS_SHOWN).map((v, i) => {
+                  const list = perVisit.get(chosen.key)![i];
+                  return (
+                    <li key={i}>
+                      <button className="visit" aria-expanded={i === visit} onClick={() => setVisit(i)}>
+                        {visitText(v)} <span className="muted">{v.vessel}</span>
+                      </button>
+                      {i === visit && (
+                        <div className="berths">
+                          {list.map((b, n) => (
+                            <button key={b.id} className="berth" title={t.actions.edit} onClick={() => place(chosen, i, b)}>
+                              {list.length > 1 && `${n + 1}. `}
+                              {b.name ?? m.berth.unnamed} <span className="muted">{berthTime(b)}</span>
+                            </button>
+                          ))}
+                          <button className="btn btn-small" disabled={chosen.strip.length === 0} title={chosen.strip.length === 0 ? m.berth.needsMap : undefined} onClick={() => place(chosen, i, null)}>
+                            {list.length > 0 ? m.berth.shift : m.berth.place}
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
-              {chosen.visits.length > VISITS_SHOWN && <span className="muted">{m.more(chosen.visits.length - VISITS_SHOWN)}</span>}
+              {!allVisits && chosen.visits.length > VISITS_SHOWN && (
+                <button className="visit muted" onClick={() => setAllVisits(true)}>
+                  {m.more(chosen.visits.length - VISITS_SHOWN)}
+                </button>
+              )}
             </div>
           )}
           <p className="map-credits">
@@ -672,6 +837,12 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
           </p>
         </div>
       </div>
+      {saveError && <div className="notice notice-error">{saveError}</div>}
+      {deleting && draft && (
+        <ConfirmDialog title={m.berth.deleteTitle} confirmLabel={t.actions.delete} danger busy={saving} onCancel={() => setDeleting(false)} onConfirm={() => void store(async () => deleteBerth(await getDb(), draft.id!))}>
+          <p>{m.berth.deleteMessage(draft.name.trim() || m.berth.unnamed, draft.date)}</p>
+        </ConfirmDialog>
+      )}
       {unplaced.length > 0 && <p className="field-hint">{m.notOnGlobe(unplaced.join(", "))}</p>}
     </div>
   );

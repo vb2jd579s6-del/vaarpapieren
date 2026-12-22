@@ -12,7 +12,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Field } from "./FormFields";
 import { InternshipGoal } from "./InternshipGoal";
 import { Modal } from "./Modal";
-import { EMPTY_VESSEL, VesselFields, vesselInput, type VesselForm } from "./VesselFields";
+import { checkVessel, EMPTY_VESSEL, VesselFields, type VesselErrors, type VesselForm } from "./VesselFields";
 
 interface ServiceForm {
   /** Null for a vessel that is not in the list yet; its details are in `newVessel`. */
@@ -41,11 +41,12 @@ const formFrom = (s: SeaService): ServiceForm => ({
   notes: s.notes ?? "",
 });
 
-type Errors = Partial<Record<"vessel" | "signOn" | "signOff" | "planned", string>>;
+type Errors = Partial<Record<"signOn" | "signOff" | "planned", string>> & { vessel?: VesselErrors };
 
 function validate(f: ServiceForm): { errors: Errors; input: Omit<SeaServiceInput, "vessel_id"> | null } {
   const errors: Errors = {};
-  if (f.vesselId === null && !vesselInput(f.newVessel)) errors.vessel = t.seaTime.vesselRequired;
+  const vessel = f.vesselId === null ? checkVessel(f.newVessel) : null;
+  if (vessel && !vessel.input) errors.vessel = vessel.errors;
   const on = parseDisplayDate(f.signOn);
   if (!f.signOn.trim()) errors.signOn = t.seaTime.signOnRequired;
   else if (!on) errors.signOn = t.add.errors.invalidDate;
@@ -118,7 +119,7 @@ export function SeaTime() {
     try {
       const db = await getDb();
       let vesselId = editing.form.vesselId;
-      const details = vesselInput(editing.form.newVessel);
+      const details = checkVessel(editing.form.newVessel).input;
       if (vesselId === null && details) vesselId = findVessel(vessels, details.name, details.imo_number)?.id ?? (await addVessel(db, details));
       if (vesselId === null) return;
       if (editing.id === null) await addSeaService(db, { ...input, vessel_id: vesselId });
@@ -289,7 +290,7 @@ export function SeaTime() {
           {editing.form.vesselId === null && (
             <VesselFields
               value={editing.form.newVessel}
-              error={errors.vessel}
+              errors={errors.vessel ?? {}}
               onChange={(patch) => setEditing((e) => (e ? { ...e, form: { ...e.form, newVessel: { ...e.form.newVessel, ...patch } } } : e))}
             />
           )}
