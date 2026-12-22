@@ -1,0 +1,56 @@
+# Plan 1.4 t/m 2.0 — startpagina, stagedagen, kalender, reizen en wereldkaart
+
+Werkafspraak: elke stap apart committen zodra hij af en getest is, en het vinkje hier zetten.
+Een nieuwe sessie gaat verder bij het eerste open vinkje. Niet pushen of uitbrengen en het
+versienummer niet verhogen zonder dat de gebruiker erom vraagt.
+
+## Besluiten (22 december 2026)
+- **Indeling:** tabbladen Start, Papieren, Reizen en Loopbaan. De app opent op Start.
+- **Stijl:** eerst drie ontwerpen van de startpagina, daarna kiest de gebruiker: scheepsbrug
+  (donker), rustig en licht, of maritiem met karakter. Schild en blauwgroen blijven.
+- **Stagedagen:** doel in dagen, standaard 150 en aan te passen. Meerdere periodes tellen samen;
+  per periode kies je of die meetelt. Aan- en afmonsterdag tellen allebei mee.
+- **Afmonsteren:** de app rekent de vroegste datum uit waarop het doel gehaald is. Daarnaast is er
+  een geplande datum in te vullen, los van de echte afmonsterdatum.
+- **Kalender:** maand- en jaarweergave.
+- **Reizen:** een overtocht van haven naar haven, bij een schip. Optioneel: tijden, afstand in
+  zeemijl, lading en notities. De port stay volgt vanzelf uit aankomst en volgend vertrek.
+- **Wereldkaart:** alles grijs, met een cirkel satellietbeeld rond elke bezochte haven. Drie
+  hoogtes: wereld, continent en haven. Wereld en continent werken altijd offline.
+- **Havens:** kiezen uit een ingebouwde lijst; een onbekende haven kan als vrije tekst en staat dan
+  niet op de kaart.
+- **Havenfoto:** scherpe foto, pas opgehaald na een klik en daarna lokaal bewaard.
+- **Schip:** lengte en breedte per schip. In de haven een grijze vorm op schaal met een punt als
+  boeg, te verslepen en te draaien. Meerdere ligplaatsen per havenbezoek (verhalen).
+- **Extra's:** "wat als ik later afmonster?", statistieken en een stageoverzicht als PDF. Geen losse
+  waarschuwing voor papieren die aan boord verlopen; dat is te zien in "wat als".
+
+## 1.4 — stijl, startpagina, stagedagen, kalender
+- [ ] Drie ontwerpen van de startpagina; de gebruiker kiest.
+- [ ] Gekozen stijl in `theme.css` en `app.css`, licht en donker, op alle pagina's.
+- [ ] Migratie: meetellen voor stage en geplande afmonsterdatum per periode; doel als instelling.
+- [ ] Rekenwerk (getest): stagedagen, vroegste afmonsterdatum, stand op een gekozen datum.
+- [ ] Startpagina: aftelring, schip, papieren die bijna verlopen.
+- [ ] Kalender met maand- en jaarweergave.
+- [ ] "Wat als ik later afmonster?" met stagedagen en verlopen papieren op die datum.
+- [ ] Export en import uitbreiden; oudere exports blijven importeerbaar.
+- [ ] Teksten in zes talen, alle controles.
+
+## 1.5 — reizen en wereldkaart
+- [ ] Schepenlijst, gevuld vanuit de bestaande periodes.
+- [ ] Havenlijst met ligging; bron en licentie controleren.
+- [ ] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender.
+- [ ] Grijze wereldkaart met satellietcirkels op wereld- en continenthoogte; licentie en
+      app-grootte controleren.
+- [ ] Statistieken: havens, landen, zeemijlen, dagen op zee en in de haven, langste overtocht.
+- [ ] Export en import, teksten in zes talen, alle controles.
+
+## 1.6 — haven van dichtbij
+- [ ] Bron voor scherpe havenfoto's kiezen: licentie, kosten, kwaliteit en privacy.
+- [ ] Foto ophalen na een klik en lokaal bewaren.
+- [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
+- [ ] Stageoverzicht als PDF.
+- [ ] Export en import, teksten in zes talen, alle controles.
+
+## 2.0 — afronden
+- [ ] Fouten en onderdelen die nog niet goed werken, verzameld uit 1.4 t/m 1.6.
