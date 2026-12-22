@@ -5483,7 +5483,7 @@ dependencies = [
 
 [[package]]
 name = "vaarpapieren"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "block2",
  "dirs 7.0.0",
