@@ -6,8 +6,9 @@ versienummer niet verhogen zonder dat de gebruiker erom vraagt.
 
 ## Besluiten (22 december 2026)
 - **Indeling:** tabbladen Start, Papieren, Reizen en Loopbaan. De app opent op Start.
-- **Stijl:** eerst drie ontwerpen van de startpagina, daarna kiest de gebruiker: scheepsbrug
-  (donker), rustig en licht, of maritiem met karakter. Schild en blauwgroen blijven.
+- **Stijl:** "scheepsbrug" (gekozen uit drie ontwerpen): altijd donker, zoals een ECDIS-scherm 's
+  nachts, met grote aflezingen, lettertype Barlow en een roze koerslijn als enige felle kleur.
+  Ontwerp: https://claude.ai/artifact/9HPh527x5GEhxehGj4Cito (artboard A). Het schild blijft.
 - **Stagedagen:** doel in dagen, standaard 150 en aan te passen. Meerdere periodes tellen samen;
   per periode kies je of die meetelt. Aan- en afmonsterdag tellen allebei mee.
 - **Afmonsteren:** de app rekent de vroegste datum uit waarop het doel gehaald is. Daarnaast is er
@@ -26,8 +27,8 @@ versienummer niet verhogen zonder dat de gebruiker erom vraagt.
   waarschuwing voor papieren die aan boord verlopen; dat is te zien in "wat als".
 
 ## 1.4 — stijl, startpagina, stagedagen, kalender
-- [ ] Drie ontwerpen van de startpagina; de gebruiker kiest.
-- [ ] Gekozen stijl in `theme.css` en `app.css`, licht en donker, op alle pagina's.
+- [x] Drie ontwerpen van de startpagina; de gebruiker kiest.
+- [x] Gekozen stijl in `theme.css` en `app.css`, op alle pagina's.
 - [ ] Migratie: meetellen voor stage en geplande afmonsterdatum per periode; doel als instelling.
 - [ ] Rekenwerk (getest): stagedagen, vroegste afmonsterdatum, stand op een gekozen datum.
 - [ ] Startpagina: aftelring, schip, papieren die bijna verlopen.
