@@ -101,10 +101,10 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
   klikt. Alleen de knop rechtsboven op de wereldbol downloadt de detailkaart. Daarna staat die op de
   computer en werkt hij zonder internet.
 - [x] Getekende kaart waar het satellietbeeld te grof wordt. Kies een haven en klik rechtsboven op
-      "Detailkaart downloaden"; daarna heet die knop "Van dichtbij bekijken". De kaart loopt tot
-      15 km rond de haven (alle gebouwen tot 6 km), inzoomen kan tot 1 m per pixel. Zonder
+      "Detailkaart downloaden"; daarna heet die knop "Van dichtbij bekijken". Inzoomen kan tot 1 m
+      per pixel. Zonder
       detailkaart zoomt de bol niet verder in dan het satellietbeeld, zoals voorheen.
-      Per haven ongeveer 2 tot 15 MB, in de map `port-maps` naast de database. De kaarten zitten niet
+      Per haven ongeveer 2 tot 25 MB, in de map `port-maps` naast de database. De kaarten zitten niet
       in de export: op een andere computer download je ze opnieuw. Ophalen en bewaren:
       `src-tauri/src/port_map.rs`; tegels en ligging: `portMap.ts`; tekenen: `drawPortMap.ts`.
       Op 22 december 2026 getest in de voorbeeldweergave en in een losse testversie van de app.
@@ -112,8 +112,14 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       Stürzelberg, Köln, Basel en Flixborough (Wikidata). De lijst telt nu 3912 havens.
       `scripts/build-ports.py` werkt ook zonder de World Port Index, voor alleen extra havens.
 - [x] De lichte cirkel rond een bezochte haven is half zo groot, op verzoek.
-- [ ] Op verzoek: de detailkaart als strook van hooguit 4 km langs het havenwater in plaats van een
-      cirkel van 15 km, en als extra keuze de hele vaarweg naar zee (Goole met de Humber).
+- [x] Op verzoek: de detailkaart is een strook van hooguit 4 km langs het havenwater, geen cirkel meer.
+      De app volgt het water van kade naar kade: Rotterdam loopt zo van Ridderkerk tot de Maasvlakte.
+      Verder dan 10 km van de haven tellen alleen kades richting zee of aan breed water mee. De
+      gebouwen staan er tot 2 km van het havenwater op, bij een heel grote haven alleen in het deel
+      het dichtst bij het havenpunt.
+- [x] Op verzoek, als extra keuze: "Met vaarweg naar zee". Die zoekt de weg naar open zee (rondom 12 km
+      geen land) en neemt het hele water mee, zoals de Humber bij Goole. Kan ook later nog bij een
+      kaart die er al is. Het zoeken: `harbourWater.ts`, op de grove tegels (zoom 12).
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
