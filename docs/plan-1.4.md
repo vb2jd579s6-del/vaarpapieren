@@ -145,6 +145,10 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       - Gemeten: Harlingen 10 MB, Terneuzen 40 MB, Goole met de hele Humber 6 MB. De schatting komt
         uit een steekproef van ongeveer 1 MB en zat bij twee havens binnen 3%.
       - Inzoomen kan nu tot 20 cm per pixel. Bestanden in `port-photos`; ook niet in de export.
+      - Na een test door de gebruiker: het satellietbeeld (EOX) werd van dichtbij een wazige vlek over de
+        scherpe detailkaart. Onder 5 m per pixel gaat het nu over in de detailkaart, onder 3 m is het
+        weg (`photoStrength`). "Foto tonen" zoomt dan uit tot de foto scherp is, en de witte balk
+        vertelt het voor het downloaden. De luchtfoto van PDOK blijft van dichtbij gewoon staan.
       - Tegels kiezen: `portPhoto.ts`; tekenen: `drawPortPhoto.ts` en `photoTiles.ts`; ophalen:
         `port_map.rs`. Getest in een losse testversie van de Mac-app, niet op Windows.
 - [x] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen (migratie 0007).

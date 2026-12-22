@@ -455,6 +455,8 @@ export const tl: Messages = {
       photoFairway: "Litrato kasama ang daan patungong dagat",
       photoHint: (source: string) => `Ipinapakita muna sa mapa kung gaano kalaki ang lugar at ang file. Pagkatapos ay ikaw ang magpapasya kung magda-download. Galing sa ${source} ang litrato; makikita nila ang iyong IP address at kung aling lugar ang hiningi mo. Pagkatapos ay gumagana ang litrato nang walang internet.`,
       photoFailed: "Hindi na-download ang litrato. Tingnan ang iyong koneksyon sa internet at subukang muli.",
+      photoCoarse: "Sa labas ng Netherlands, larawan mula sa satellite ang litrato: maganda para sa kabuuan. Sa malapitan, makikita mo ang detalyadong mapa.",
+      photoTooClose: "Masyadong malabo ang litrato sa ganitong lapit. I-click para lumayo hanggang luminaw ito.",
       noPhoto: "Walang litratong magagamit ng daungang ito.",
       photoCredit: "Litrato",
       showMap: "Ipakita ang mapa",

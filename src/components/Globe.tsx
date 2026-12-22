@@ -12,7 +12,7 @@ import {
   wholeRadius, zoomAt, type LatLon, type Shape, type Size, type Turn, type View,
 } from "../lib/domain/globe";
 import { areaPoints, areaView, closeView, DRAWN_FROM, mapId, type MapArea } from "../lib/domain/portMap";
-import { PHOTO_KINDS, photoSource, type PhotoSource } from "../lib/domain/portPhoto";
+import { PHOTO_KINDS, photoSource, photoStrength, type PhotoSource } from "../lib/domain/portPhoto";
 import type { Vessel } from "../lib/domain/vessels";
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
 import { parseTime } from "../lib/domain/voyages";
@@ -595,10 +595,19 @@ export function Globe({ visited, berths, vessels, onChange }: GlobeProps) {
   const problem = maps.problem && maps.problem.id === chosenId ? maps.problem.kind : null;
   const drawnMap = view !== null && view.radius > DRAWN_FROM && mapped.length > 0;
   const plannedPhoto = plan && photoPlan(plan);
+  /** Whether this photo is sharp enough to show from here; close by, the drawn map is better. */
+  const isSharp = ({ area }: SavedPhoto) => view !== null && photoStrength(area.source, metresPerPixel(view)) > 0;
+  const photoShown = photos && chosen?.photo !== undefined && isSharp(chosen.photo);
+  /** Shows the photo, from further away when it would be a blur from here. */
+  const showPhoto = ({ area }: SavedPhoto) => {
+    setPhotos(true);
+    const { coarse } = PHOTO_KINDS[area.source];
+    if (view && coarse && metresPerPixel(view) < coarse.clear) moveTo({ ...view, radius: (view.radius * metresPerPixel(view)) / coarse.clear });
+  };
   /** The photos in the window. */
   const sources = new Set(
     drawnMap && photos && size
-      ? places.flatMap(({ photo, strip }) => (photo && strip.some((point) => distance(view, point) * view.radius < Math.hypot(size.width, size.height) / 2 + PHOTO_KINDS[photo.area.source].reach * view.radius) ? [photo.area.source] : []))
+      ? places.flatMap(({ photo, strip }) => (photo && isSharp(photo) && strip.some((point) => distance(view, point) * view.radius < Math.hypot(size.width, size.height) / 2 + PHOTO_KINDS[photo.area.source].reach * view.radius) ? [photo.area.source] : []))
       : [],
   );
 
@@ -678,8 +687,8 @@ export function Globe({ visited, berths, vessels, onChange }: GlobeProps) {
                 </button>
               )}
               {chosen?.photo && (
-                <button className="btn btn-small" onClick={() => setPhotos((on) => !on)}>
-                  {photos ? m.showMap : m.showPhoto}
+                <button className="btn btn-small" title={isSharp(chosen.photo) ? undefined : m.photoTooClose} onClick={() => (photoShown ? setPhotos(false) : showPhoto(chosen.photo!))}>
+                  {photoShown ? m.showMap : m.showPhoto}
                 </button>
               )}
               {chosen?.area?.fairway && (
@@ -721,6 +730,7 @@ export function Globe({ visited, berths, vessels, onChange }: GlobeProps) {
                 {m.fairway}
               </label>
             )}
+            {plannedPhoto && PHOTO_KINDS[plannedPhoto.source].coarse && <span className="map-plan-note">{m.photoCoarse}</span>}
             <div className="map-plan-buttons">
               <button className="btn btn-small" onClick={cancel}>
                 {t.actions.cancel}

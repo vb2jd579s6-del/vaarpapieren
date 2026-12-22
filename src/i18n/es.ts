@@ -455,6 +455,8 @@ export const es: Messages = {
       photoFairway: "Foto con la ruta al mar",
       photoHint: (source: string) => `Primero muestra en el mapa el tamaño de la zona y del archivo. Después decides si descargas. La foto viene de ${source}, que verá tu dirección IP y la zona que pides. Después la foto funciona sin internet.`,
       photoFailed: "La foto no se ha descargado. Comprueba tu conexión a internet e inténtalo de nuevo.",
+      photoCoarse: "Fuera de los Países Bajos la foto es una imagen de satélite: buena para una vista general. De cerca ves el mapa detallado.",
+      photoTooClose: "Tan de cerca la foto se ve borrosa. Haz clic para alejarte hasta que se vea nítida.",
       noPhoto: "No hay ninguna foto disponible de este puerto.",
       photoCredit: "Foto",
       showMap: "Mostrar mapa",

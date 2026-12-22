@@ -38,13 +38,21 @@ interface Kind {
   reach: number;
   /** For the way to the open sea. */
   fairwayZoom: number;
+  /** In metres per pixel of the screen: from `clear` on the photo gives way to the drawn map, at `blurred` it is gone. */
+  coarse: { clear: number; blurred: number } | null;
 }
 
 /** The satellite image is no sharper than zoom 14: 10 metres per pixel. The aerial photo is, but larger than fits. */
 export const PHOTO_KINDS: Record<PhotoSource, Kind> = {
-  pdok: { minZoom: 11, maxZoom: 18, reach: 1 / EARTH_KM, fairwayZoom: 16 },
-  eox: { minZoom: 10, maxZoom: 14, reach: MAP_REACH, fairwayZoom: 14 },
+  pdok: { minZoom: 11, maxZoom: 18, reach: 1 / EARTH_KM, fairwayZoom: 16, coarse: null },
+  eox: { minZoom: 10, maxZoom: 14, reach: MAP_REACH, fairwayZoom: 14, coarse: { clear: 5, blurred: 3 } },
 };
+
+/** How much of the photo to show, from 1 to 0: close by, the satellite image is a blur over a sharp map. */
+export function photoStrength(source: PhotoSource, metresPerPixel: number): number {
+  const { coarse } = PHOTO_KINDS[source];
+  return coarse ? Math.min(1, Math.max(0, (metresPerPixel - coarse.blurred) / (coarse.clear - coarse.blurred))) : 1;
+}
 
 /** A photo tile is drawn at 1 to 2 times this many pixels. */
 export const PHOTO_PIXELS = 256;

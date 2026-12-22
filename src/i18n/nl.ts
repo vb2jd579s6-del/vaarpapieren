@@ -454,6 +454,8 @@ export const nl = {
       photoFairway: "Foto met vaarweg naar zee",
       photoHint: (source: string) => `Laat eerst op de kaart zien hoe groot het gebied en het bestand worden. Daarna kies je of je downloadt. De foto komt van ${source}; die ziet daarbij je IP-adres en welk gebied je opvraagt. Daarna werkt de foto zonder internet.`,
       photoFailed: "De foto is niet gedownload. Controleer je internetverbinding en probeer het opnieuw.",
+      photoCoarse: "Buiten Nederland is de foto een satellietbeeld: goed voor het overzicht. Van dichtbij zie je de detailkaart.",
+      photoTooClose: "Van zo dichtbij is deze foto te wazig. Klik om uit te zoomen tot hij scherp is.",
       noPhoto: "Van deze haven is geen foto beschikbaar.",
       photoCredit: "Foto",
       showMap: "Kaart tonen",
