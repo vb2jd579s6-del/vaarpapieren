@@ -4,12 +4,12 @@ import { language, t } from "../i18n";
 import { formatDate } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import {
-  between, circleRing, CONTINENT_RADIUS, dragBy, fitView, fromMercator, limitView, maxRadius, moveBy, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
+  between, circleRing, CONTINENT_RADIUS, dragBy, fitView, fromMercator, limitView, MAP_REACH, maxRadius, moveBy, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
   wholeRadius, zoomAt, type LatLon, type Shape, type Size, type Turn, type View,
 } from "../lib/domain/globe";
-import { closeView, DRAWN_FROM, MAP_REACH, mapId } from "../lib/domain/portMap";
+import { areaPoints, areaView, closeView, DRAWN_FROM, mapId, type MapArea } from "../lib/domain/portMap";
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
-import { drawPortMap, MAP_LAND, MAP_SEA, type Box } from "../lib/drawPortMap";
+import { drawPortMap, MAP_LAND, MAP_SEA, type Box, type Circle } from "../lib/drawPortMap";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
 import { downloadPortMap, findPortMaps, onPortMaps, portMaps, readPortMap } from "../lib/portMaps";
 import { countryName } from "../lib/ports";
@@ -17,8 +17,10 @@ import { countryName } from "../lib/ports";
 interface Place extends VisitedPort {
   port: Port;
   key: string;
-  /** Its drawn map is on this computer. */
-  mapped: boolean;
+  /** What its drawn map covers, when that is on this computer. */
+  area: MapArea | undefined;
+  /** The same as points: along this water, a strip of the map lights up. */
+  strip: LatLon[];
 }
 
 const SEA = "#0c2a2f";
@@ -34,9 +36,6 @@ const KEY_STEP = 12;
 
 /** The lit circle around a port, as an angle on the globe; it grows with the zoom, from a coin to a coast. */
 const reachOf = (radius: number) => Math.min(45, 7 + radius / 38) / radius;
-
-/** A port with a map lights up as far as the map goes, once that is larger. */
-const litReach = (place: Place, radius: number) => (place.mapped ? Math.max(MAP_REACH, reachOf(radius)) : reachOf(radius));
 
 /** The land or lakes in view as one path, with the globe's middle at 0, 0. */
 function pathOf(shapes: Shape[], view: View, size: Size): Path2D {
@@ -118,20 +117,39 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
 
   const reach = reachOf(radius);
   const turn = turnTo(view);
-  const lit = places.filter((place) => {
+  const inWindow = (at: { x: number; y: number }, r: number) => Math.abs(at.x) < size.width / 2 + r && Math.abs(at.y) < size.height / 2 + r;
+  const drawn = radius > DRAWN_FROM;
+  const lit: Place[] = [];
+  const circles: { key: string; path: Path2D; strip: Circle[] }[] = [];
+  for (const place of places) {
     const at = project(view, place.port);
-    const around = litReach(place, radius);
-    const r = around * radius;
-    return at.front > -Math.sin(around) && Math.abs(at.x) < size.width / 2 + r && Math.abs(at.y) < size.height / 2 + r;
-  });
+    const r = reach * radius;
+    const path = new Path2D();
+    const strip: Circle[] = [];
+    if (at.front > -Math.sin(reach) && inWindow(at, r)) {
+      // All arcs go around the same way, or the parts they share would be holes.
+      if (drawn) path.arc(at.x, at.y, r, 0, 2 * Math.PI);
+      else traceRing(path, circleRing(place.port, reach), turn, radius);
+      path.closePath();
+      strip.push({ x: at.x, y: at.y, r });
+    }
+    // Along the water of a port with a map: so close by, circles on the globe are circles in the window.
+    if (drawn) {
+      const wide = MAP_REACH * radius;
+      for (const point of place.strip) {
+        const { x, y, front } = project(view, point);
+        if (front <= 0 || !inWindow({ x, y }, wide)) continue;
+        path.moveTo(x + wide, y);
+        path.arc(x, y, wide, 0, 2 * Math.PI);
+        strip.push({ x, y, r: wide });
+      }
+    }
+    if (strip.length === 0) continue;
+    lit.push(place);
+    circles.push({ key: place.key, path, strip });
+  }
   if (lit.length === 0) return;
 
-  const circles = lit.map((p) => {
-    const path = new Path2D();
-    traceRing(path, circleRing(p.port, litReach(p, radius), radius > DRAWN_FROM ? 360 : 60), turn, radius);
-    path.closePath();
-    return { key: p.key, path };
-  });
   // Rings first: the light covers their inner half, so touching circles become one shape.
   ctx.lineWidth = 4;
   for (const c of [...circles].sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
@@ -144,17 +162,20 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
   ctx.clip(light);
 
   // Closer by, the satellite image is only a blur: the downloaded map, or else just the coast.
-  if (radius > DRAWN_FROM) {
+  if (drawn) {
     paint(MAP_SEA, MAP_LAND);
     const names = lit.map(({ port }): Box => ({ ...project(view, port), w: 90, h: 64 }));
+    const labels: (() => void)[] = [];
     lit.forEach((place, i) => {
-      if (!place.mapped || !readPortMap(mapId(place.port), onReady)) return;
+      if (!place.area) return;
+      readPortMap(mapId(place.port), onReady);
       ctx.save();
       ctx.clip(circles[i].path);
-      drawPortMap(ctx, place.port, view, size, litReach(place, radius), language, names);
+      labels.push(drawPortMap(ctx, place.strip, view, size, circles[i].strip, language, names));
       ctx.restore();
     });
     ctx.restore();
+    for (const draw of labels) draw();
     return;
   }
 
@@ -228,10 +249,15 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
 
   const maps = useSyncExternalStore(onPortMaps, portMaps);
   const places = useMemo(
-    () => visited.flatMap((v): Place[] => (v.port ? [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, mapped: maps.saved.has(mapId(v.port)) }] : [])),
+    () =>
+      visited.flatMap((v): Place[] => {
+        if (!v.port) return [];
+        const area = maps.saved.get(mapId(v.port));
+        return [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, area, strip: area ? [v.port, ...areaPoints(area)] : [] }];
+      }),
     [visited, maps.saved],
   );
-  const mapped = useMemo(() => places.filter((p) => p.mapped).map((p) => p.port), [places]);
+  const mapped = useMemo(() => places.flatMap((p) => p.strip), [places]);
   /** For after a download, when the user may have chosen another port or have left. */
   const latest = useRef<{ selected: string | null; moveTo: (view: View) => void } | null>(null);
   const unplaced = visited.filter((v) => !v.port).map((v) => v.ref.name);
@@ -332,10 +358,10 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   });
 
   /** The only thing that uses the internet here, and only from its own button. */
-  const download = async (place: Place) => {
-    const done = await downloadPortMap(place.port);
+  const download = async (place: Place, withFairway: boolean) => {
+    const area = await downloadPortMap(place.port, withFairway);
     const now = latest.current;
-    if (done && size && now?.selected === place.key) now.moveTo(closeView(place.port, size));
+    if (area && size && now?.selected === place.key) now.moveTo(area.fairway ? areaView([place.port, ...areaPoints(area)], size) : closeView(place.port, size));
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -382,6 +408,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const chosen = places.find((p) => p.key === selected);
   const chosenId = chosen && mapId(chosen.port);
   const busy = chosenId !== undefined ? maps.busy.get(chosenId) : undefined;
+  const problem = maps.problem && maps.problem.id === chosenId ? maps.problem.kind : null;
   const drawnMap = view !== null && view.radius > DRAWN_FROM && mapped.length > 0;
 
   return (
@@ -415,16 +442,33 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
         ))}
 
         <div className="map-buttons">
-          {chosen?.mapped ? (
-            <button className="btn btn-small" onClick={() => size && moveTo(closeView(chosen.port, size))}>
-              {m.closeUp}
+          {busy !== undefined ? (
+            <button className="btn btn-small" disabled>
+              {busy === null ? m.preparing : m.downloading(Math.floor(busy * 100))}
             </button>
           ) : (
-            places.length > 0 && (
-              <button className="btn btn-small" disabled={!chosen || busy !== undefined} title={chosen ? m.downloadHint : m.chooseFirst} onClick={() => chosen && download(chosen)}>
-                {busy === undefined ? m.download : m.downloading(Math.floor(busy * 100))}
-              </button>
-            )
+            <>
+              {!chosen?.area && places.length > 0 && (
+                <button className="btn btn-small" disabled={!chosen} title={chosen ? m.downloadHint : m.chooseFirst} onClick={() => chosen && download(chosen, false)}>
+                  {m.download}
+                </button>
+              )}
+              {chosen?.area && (
+                <button className="btn btn-small" onClick={() => size && moveTo(closeView(chosen.port, size))}>
+                  {m.closeUp}
+                </button>
+              )}
+              {chosen && !chosen.area?.fairway && (
+                <button className="btn btn-small" title={m.fairwayHint} onClick={() => download(chosen, true)}>
+                  {m.fairway}
+                </button>
+              )}
+              {chosen?.area?.fairway && (
+                <button className="btn btn-small" onClick={() => size && moveTo(areaView(chosen.strip, size))}>
+                  {m.showFairway}
+                </button>
+              )}
+            </>
           )}
           <button className="icon-btn" aria-label={m.zoomIn} title={m.zoomIn} disabled={view !== null && size !== null && view.radius >= maxRadius(view, size, mapped)} onClick={() => zoomBy(ZOOM_STEP, 0, 0)}>
             +
@@ -448,9 +492,9 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
           )}
         </div>
 
-        {chosenId !== undefined && maps.failed === chosenId && (
+        {problem && (
           <p className="map-error" role="alert">
-            {m.downloadFailed}
+            {problem === "failed" ? m.downloadFailed : m.noFairway}
           </p>
         )}
 

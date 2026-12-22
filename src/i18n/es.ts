@@ -399,6 +399,11 @@ export const es: Messages = {
       chooseFirst: "Primero haz clic en un puerto",
       downloadFailed: "No se ha descargado el mapa detallado. Comprueba tu conexión a internet e inténtalo de nuevo.",
       closeUp: "Ver de cerca",
+      preparing: "Preparando el mapa…",
+      fairway: "Con la ruta al mar",
+      fairwayHint: "Obtiene también el mapa del agua entre este puerto y mar abierto, como un río o un estuario.",
+      showFairway: "Ver toda la ruta",
+      noFairway: "No se ha encontrado una ruta de este puerto a mar abierto.",
     },
     stats: {
       title: "Estadísticas",

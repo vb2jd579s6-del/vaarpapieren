@@ -429,7 +429,7 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .map-port .right { left: 23px; }
 .map-port .left { right: 23px; }
 .map-port.selected, .map-port:hover { z-index: 1; }
-.map-buttons { position: absolute; z-index: 2; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; }
+.map-buttons { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .map-buttons .icon-btn { background: var(--surface); border: 1px solid var(--border); font-size: 20px; }
 .map-buttons .icon-btn:disabled { opacity: 0.5; background: var(--surface); }
 .map-card { position: absolute; z-index: 2; left: 12px; bottom: 12px; width: min(300px, calc(100% - 24px)); padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; cursor: auto; font-size: 14px; }
@@ -440,7 +440,7 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .map-credits button { padding: 0 3px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; pointer-events: auto; }
 /* On the light map: a dark plate behind the names of the ports and the source. */
 .globe.drawn .map-port span, .globe.drawn .map-credits { padding: 0 7px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 88%, transparent); text-shadow: none; }
-.map-error { position: absolute; z-index: 2; top: 54px; right: 12px; max-width: min(320px, calc(100% - 24px)); margin: 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--critical); border-radius: var(--radius); font-size: 14px; }
+.map-error { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(320px, calc(100% - 24px)); margin: 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--critical); border-radius: var(--radius); font-size: 14px; }
 
 /* Voyage statistics */
 .voyage-stats { display: flex; flex-direction: column; gap: 34px; max-width: 860px; padding-top: 10px; }

@@ -1,7 +1,7 @@
 /** Draws the map of a port in the style of a road map. */
 
-import { project, type LatLon, type Size, type View } from "./domain/globe";
-import { flatPoint, flatten, tileKey, tilesInView, type Tile } from "./domain/portMap";
+import type { LatLon, Size, View } from "./domain/globe";
+import { flatPoint, flatten, nearestTo, tileKey, tilesInView, type Tile } from "./domain/portMap";
 import { readTile, TILE_UNITS, type Feature, type Properties } from "./domain/vectorTile";
 import { tileContents } from "./portMaps";
 
@@ -164,6 +164,13 @@ export interface Box {
   h: number;
 }
 
+/** A lit circle, in pixels from the middle of the globe. */
+export interface Circle {
+  x: number;
+  y: number;
+  r: number;
+}
+
 const overlaps = (a: Box, b: Box) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 
 function paintTile(ctx: CanvasRenderingContext2D, parts: Drawn, pixel: number, perPixel: number): void {
@@ -195,10 +202,11 @@ function paintTile(ctx: CanvasRenderingContext2D, parts: Drawn, pixel: number, p
 
 /**
  * Draws what has been read of the map around a port, with the middle of the globe at 0, 0. The
- * caller has clipped the canvas to the lit circle. `taken` are the ports, with their names.
+ * caller has clipped the canvas to the lit part, which is made of `circles`. `taken` are the ports,
+ * with their names. Returns what draws the names of places, for after the clip: they may stick out.
  */
-export function drawPortMap(ctx: CanvasRenderingContext2D, port: LatLon, view: View, size: Size, reach: number, language: string, taken: Box[]): void {
-  const flat = flatten(view, port);
+export function drawPortMap(ctx: CanvasRenderingContext2D, area: LatLon[], view: View, size: Size, circles: Circle[], language: string, taken: Box[]): () => void {
+  const flat = flatten(view, nearestTo(view, area));
   const perPixel = EARTH_METRES / view.radius;
   const labels: Label[] = [];
   /** Puts the canvas in the units of a tile, for `paint`, which also gets the size of a pixel. */
@@ -210,7 +218,7 @@ export function drawPortMap(ctx: CanvasRenderingContext2D, port: LatLon, view: V
     paint(1 / (Math.hypot(flat.right.x, flat.right.y) * unit));
     ctx.restore();
   };
-  const tiles = tilesInView(flat, port, reach, size, (key) => tileContents(key) !== undefined);
+  const tiles = tilesInView(flat, size, (key) => tileContents(key) !== undefined);
   for (const z of new Set(tiles.map((t) => t.z))) {
     const level = tiles.filter((t) => t.z === z);
     // The land under all of them first: under one at a time, it shows as a hairline between them.
@@ -223,11 +231,9 @@ export function drawPortMap(ctx: CanvasRenderingContext2D, port: LatLon, view: V
       within(tile, (pixel) => paintTile(ctx, parts, pixel, perPixel));
     }
   }
-  // A name fits when it is in the window and does not stick out of the lit circle.
-  const middle = project(view, port);
   const room = ({ x, y, w, h }: Box) =>
-    Math.abs(x) + w / 2 < size.width / 2 && Math.abs(y) + h / 2 < size.height / 2 && Math.hypot(Math.abs(x - middle.x) + w / 2, Math.abs(y - middle.y) + h / 2) < reach * view.radius;
-  drawLabels(ctx, labels, (l) => flatPoint(flat, l.x, l.y), room, perPixel, language, [...taken]);
+    Math.abs(x) + w / 2 < size.width / 2 && Math.abs(y) + h / 2 < size.height / 2 && circles.some((c) => Math.hypot(x - c.x, y - c.y) < c.r);
+  return () => drawLabels(ctx, labels, (l) => flatPoint(flat, l.x, l.y), room, perPixel, language, taken);
 }
 
 function drawLabels(ctx: CanvasRenderingContext2D, labels: Label[], where: (l: Label) => { x: number; y: number }, room: (box: Box) => boolean, perPixel: number, language: string, taken: Box[]) {

@@ -1,12 +1,10 @@
-/** The drawn map of a port: which tiles it is made of, and where they are on the globe. */
+/** The drawn map of a port: what it covers, which tiles it is made of, and where they are on the globe. */
 
-import { distance, fromMercator, mercator, project, tilesAround, turned, turnTo, type LatLon, type Size, type View } from "./globe";
+import { distance, fromMercator, MAP_REACH, mercator, project, tilesAround, turned, turnTo, type LatLon, type Size, type View } from "./globe";
 
 const EARTH_KM = 6371;
 const RAD = Math.PI / 180;
 
-/** The circle around a port that its map covers, as an angle on the globe: 15 km. */
-export const MAP_REACH = 15 / EARTH_KM;
 /** The port itself, as the button shows it from close by: 4 km around the middle. */
 const CLOSE_REACH = 4 / EARTH_KM;
 /** From this radius of the globe, the satellite image is too coarse and the drawn map takes over. */
@@ -16,8 +14,10 @@ const MIN_ZOOM = 5;
 const MAX_ZOOM = 14;
 /** A tile is drawn at 1 to 2 times this many pixels. */
 const TILE_PIXELS = 512;
-/** Close to the port with every building, further out a little coarser: keeps the download small. */
-const FINE_REACH: Record<number, number> = { 13: 10 / EARTH_KM, 14: 6 / EARTH_KM };
+/** At the quays with every building, further from the water a little coarser: keeps the download small. */
+const FINE_REACH = 2 / EARTH_KM;
+/** The most of these finest tiles, the nearest to the port first; each is about 100 KB. */
+const MAX_FINE = 160;
 /** Far away the lit circle has a size in pixels (see reachOf in Globe.tsx): this part of a tile. */
 const LIT_PART = 45 / TILE_PIXELS;
 
@@ -28,6 +28,37 @@ export interface Tile {
 }
 
 export const tileKey = ({ z, x, y }: Tile) => `${z}-${x}-${y}`;
+
+/** What the map of a port covers: a strip of land on both sides of this water. */
+export interface MapArea {
+  /** Points spread over the water of the port, about 1 km apart. */
+  harbour: LatLon[];
+  /** The same for the way to the open sea; null when the user did not ask for it. */
+  fairway: LatLon[] | null;
+}
+
+export const areaPoints = ({ harbour, fairway }: MapArea): LatLon[] => (fairway ? [...harbour, ...fairway] : harbour);
+
+/** As stored with the map; rounded to about 10 metres. */
+export function writeArea({ harbour, fairway }: MapArea): string {
+  const write = (points: LatLon[]) => points.map(({ lat, lon }) => [Number(lat.toFixed(4)), Number(lon.toFixed(4))]);
+  return JSON.stringify({ harbour: write(harbour), fairway: fairway && write(fairway) });
+}
+
+/** Null when it is not what `writeArea` made. */
+export function readArea(text: string): MapArea | null {
+  const read = (points: unknown): LatLon[] | null => {
+    if (!Array.isArray(points) || !points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) return null;
+    return (points as [number, number][]).map(([lat, lon]) => ({ lat, lon }));
+  };
+  try {
+    const { harbour, fairway } = JSON.parse(text) as Record<string, unknown>;
+    const water = read(harbour);
+    return water?.length ? { harbour: water, fairway: read(fairway) } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The name a map is stored under: the position, as two ports can share a number. */
 export const mapId = ({ lat, lon }: LatLon) => `${Math.round(lat * 1e4)}_${Math.round(lon * 1e4)}`;
@@ -42,15 +73,27 @@ function touches({ z, x, y }: Tile, place: LatLon, reach: number): boolean {
   return distance(place, fromMercator(within(at.x - shift, x), within(at.y, y))) <= reach;
 }
 
-/** All tiles to download for a port, coarse first. */
-export function mapTiles(place: LatLon): Tile[] {
-  const tiles: Tile[] = [];
-  for (let z = MIN_ZOOM; z <= MAX_ZOOM; z++) {
-    const lit = (LIT_PART * 2 * Math.PI * Math.cos(place.lat * RAD)) / 2 ** z;
-    const reach = FINE_REACH[z] ?? Math.max(MAP_REACH, lit);
-    for (const { x, y } of tilesAround(place, reach, z)) if (touches({ z, x, y }, place, reach)) tiles.push({ z, x, y });
+/** All tiles of the map of a port, coarse first. */
+export function mapTiles(port: LatLon, area: MapArea): Tile[] {
+  const tiles = new Map<string, Tile>();
+  const add = (place: LatLon, reach: number, z: number) => {
+    for (const { x, y } of tilesAround(place, reach, z)) {
+      const tile = { z, x, y };
+      if (!tiles.has(tileKey(tile)) && touches(tile, place, reach)) tiles.set(tileKey(tile), tile);
+    }
+  };
+  const strip = areaPoints(area);
+  for (let z = MIN_ZOOM; z < MAX_ZOOM; z++) {
+    if (z < MAX_ZOOM - 1) add(port, (LIT_PART * 2 * Math.PI * Math.cos(port.lat * RAD)) / 2 ** z, z);
+    for (const place of strip) add(place, MAP_REACH, z);
   }
-  return tiles;
+  const all = tiles.size;
+  const near = [...area.harbour].sort((a, b) => distance(a, port) - distance(b, port));
+  for (const place of near) {
+    if (tiles.size - all >= MAX_FINE) break;
+    add(place, FINE_REACH, MAX_ZOOM);
+  }
+  return [...tiles.values()].slice(0, all + MAX_FINE);
 }
 
 /** From read_port_map in src-tauri/src/port_map.rs: the contents per tile. */
@@ -70,6 +113,25 @@ export function unpackTiles(buffer: ArrayBuffer): Map<string, Uint8Array> {
 /** The view that shows a port from close by. */
 export const closeView = ({ lat, lon }: LatLon, { width, height }: Size): View => ({ lat, lon, radius: Math.min(width, height) / 2 / CLOSE_REACH });
 
+/** The view that shows these places together, with the strip around them. */
+export function areaView(places: LatLon[], size: Size): View {
+  const [lats, lons] = [places.map((p) => p.lat), places.map((p) => places[0].lon + ((((p.lon - places[0].lon + 180) % 360) + 360) % 360) - 180)];
+  const middle = { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lon: (Math.min(...lons) + Math.max(...lons)) / 2 };
+  const high = ((Math.max(...lats) - Math.min(...lats)) / 2) * RAD + MAP_REACH;
+  const wide = ((Math.max(...lons) - Math.min(...lons)) / 2) * RAD * Math.cos(middle.lat * RAD) + MAP_REACH;
+  return { ...middle, radius: 0.92 * Math.min(size.width / 2 / wide, size.height / 2 / high) };
+}
+
+/** The place on the map nearest to the middle of the window, or that middle itself when it is on the map. */
+export function nearestTo(view: LatLon, places: LatLon[]): LatLon {
+  let [nearest, least] = [places[0], Infinity];
+  for (const place of places) {
+    const away = distance(view, place);
+    if (away < least) [nearest, least] = [place, away];
+  }
+  return least < MAP_REACH ? view : nearest;
+}
+
 /**
  * From the Mercator map (0 to 1) to pixels from the middle of the globe. So close by, the globe is
  * flat: x and y grow evenly from `middle`, which is at `at`.
@@ -83,9 +145,9 @@ export interface Flat {
   zoom: number;
 }
 
-export function flatten(view: View, port: LatLon): Flat {
-  // Exact in the middle of the window, or around the port while that is still far from there.
-  const place = distance(view, port) < MAP_REACH ? view : port;
+/** Exact at `place`, see nearestTo. */
+export function flatten(view: View, { lat, lon }: LatLon): Flat {
+  const place = { lat, lon };
   const turn = turnTo(view);
   const [sinLat, cosLat, sinLon, cosLon] = [Math.sin(place.lat * RAD), Math.cos(place.lat * RAD), Math.sin(place.lon * RAD), Math.cos(place.lon * RAD)];
   const world = 2 * Math.PI * cosLat * view.radius;
@@ -109,20 +171,27 @@ export function flatPoint({ middle, at, right, down }: Flat, x: number, y: numbe
   return { x: at.x + right.x * dx + down.x * dy, y: at.y + right.y * dx + down.y * dy };
 }
 
-/** The tiles to draw for a port, coarse first. Where the wanted tile is missing, a coarser one that covers it. */
-export function tilesInView(flat: Flat, port: LatLon, reach: number, size: Size, has: (key: string) => boolean): Tile[] {
+/** The tiles to draw in the window, coarse first. Where the wanted tile is missing, a coarser one that covers it. */
+export function tilesInView(flat: Flat, size: Size, has: (key: string) => boolean): Tile[] {
+  const { middle, at, right, down } = flat;
   const n = 2 ** flat.zoom;
+  // The window on the Mercator map, by turning flatPoint around.
+  const scale = right.x * down.y - right.y * down.x;
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
+    const [px, py] = [(i * size.width) / 2 - at.x, (j * size.height) / 2 - at.y];
+    return { x: (middle.x + (px * down.y - py * down.x) / scale) * n, y: (middle.y + (py * right.x - px * right.y) / scale) * n };
+  });
+  const [xs, ys] = [corners.map((c) => c.x), corners.map((c) => c.y)];
   const found = new Map<string, Tile>();
-  for (const { x, y } of tilesAround(port, reach, flat.zoom)) {
-    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => flatPoint(flat, (x + i) / n, (y + j) / n));
-    const [xs, ys] = [corners.map((c) => c.x), corners.map((c) => c.y)];
-    if (Math.min(...xs) > size.width / 2 || Math.max(...xs) < -size.width / 2 || Math.min(...ys) > size.height / 2 || Math.max(...ys) < -size.height / 2) continue;
-    for (let tile: Tile = { z: flat.zoom, x, y }; tile.z >= MIN_ZOOM; tile = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 }) {
-      if (!has(tileKey(tile))) continue;
-      found.set(tileKey(tile), tile);
-      break;
+  const left = Math.floor(Math.min(...xs));
+  for (let column = left; column <= Math.min(left + n - 1, Math.floor(Math.max(...xs))); column++) {
+    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(n - 1, Math.floor(Math.max(...ys))); y++) {
+      for (let tile: Tile = { z: flat.zoom, x: ((column % n) + n) % n, y }; tile.z >= MIN_ZOOM; tile = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 }) {
+        if (!has(tileKey(tile))) continue;
+        found.set(tileKey(tile), tile);
+        break;
+      }
     }
   }
   return [...found.values()].sort((a, b) => a.z - b.z);
 }
-

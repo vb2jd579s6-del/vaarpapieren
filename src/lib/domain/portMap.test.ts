@@ -1,25 +1,43 @@
 import { describe, expect, it } from "vitest";
 import rows from "../../assets/ports.json";
-import { between, distance, dragBy, limitView, MAX_RADIUS, maxRadius, mercator, PORT_RADIUS, project, zoomAt, type View } from "./globe";
-import { closeView, flatPoint, flatten, MAP_REACH, mapId, mapTiles, tileKey, tilesInView, unpackTiles } from "./portMap";
+import { between, distance, dragBy, limitView, MAP_REACH, MAX_RADIUS, maxRadius, mercator, PORT_RADIUS, project, zoomAt, type LatLon, type View } from "./globe";
+import { areaView, closeView, flatPoint, flatten, mapId, mapTiles, nearestTo, readArea, tileKey, tilesInView, unpackTiles, writeArea } from "./portMap";
 import { portFrom, type PortRow } from "./ports";
 
 const size = { width: 1200, height: 700 };
 const singapore = { lat: 1.264, lon: 103.84 };
+const alone = (port: LatLon) => mapTiles(port, { harbour: [port], fairway: null });
 
 describe("tiles of a port", () => {
   it("stay within what OpenFreeMap allows at a time, for every port in the list", () => {
-    const counts = (rows as unknown as PortRow[]).map((row) => mapTiles(portFrom(row)).length);
+    const counts = (rows as unknown as PortRow[]).map((row) => alone(portFrom(row)).length);
     expect(Math.max(...counts)).toBeLessThan(3000);
-    expect(Math.min(...counts)).toBeGreaterThan(20);
+    expect(Math.min(...counts)).toBeGreaterThan(10);
   });
   it("are each asked for once, with whole numbers, across the date line too", () => {
     for (const place of [singapore, { lat: -16.8, lon: 179.99 }, { lat: 78.2, lon: 15.6 }]) {
-      const tiles = mapTiles(place);
+      const tiles = alone(place);
       expect(new Set(tiles.map(tileKey)).size).toBe(tiles.length);
       for (const { z, x, y } of tiles) expect(x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z).toBe(true);
     }
-    expect(new Set(mapTiles({ lat: -16.8, lon: 179.99 }).filter((t) => t.z === 5).map((t) => t.x))).toEqual(new Set([31, 0]));
+    expect(new Set(alone({ lat: -16.8, lon: 179.99 }).filter((t) => t.z === 5).map((t) => t.x))).toEqual(new Set([31, 0]));
+  });
+  it("follow the water: fine at the quays, coarser along the way to sea, and not too many", () => {
+    const row = (from: number, to: number): LatLon[] => Array.from({ length: Math.round((to - from) * 60) }, (_, i) => ({ lat: 51.9, lon: from + i / 60 }));
+    const port = { lat: 51.9, lon: 4.5 };
+    const area = { harbour: row(4, 4.6), fairway: row(2, 4) };
+    const tiles = mapTiles(port, area);
+    const has = (z: number, place: LatLon) => tiles.some((t) => t.z === z && t.x === Math.floor(mercator(place).x * 2 ** z) && t.y === Math.floor(mercator(place).y * 2 ** z));
+    expect([has(14, port), has(13, { lat: 51.93, lon: 4.1 }), has(13, { lat: 51.9, lon: 2.1 })]).toEqual([true, true, true]);
+    expect([has(14, { lat: 51.9, lon: 2.1 }), has(13, { lat: 52, lon: 4.1 })]).toEqual([false, false]);
+    expect(tiles.filter((t) => t.z === 14).length).toBeLessThanOrEqual(160);
+    expect(tiles.length).toBeLessThan(1000);
+  });
+  it("keep what they cover, and refuse something else", () => {
+    const area = { harbour: [{ lat: 51.9, lon: 4.5 }], fairway: [{ lat: 52, lon: 4 }] };
+    expect(readArea(writeArea(area))).toEqual(area);
+    expect(readArea(writeArea({ ...area, fairway: null }))).toEqual({ ...area, fairway: null });
+    for (const bad of ["", "{}", '{"harbour":[]}', '{"harbour":[[1,"2"]]}']) expect(readArea(bad)).toBeNull();
   });
   it("are read back from one piece", () => {
     const bytes = new Uint8Array(4 + 32 + 3);
@@ -37,7 +55,7 @@ describe("map on the globe", () => {
   it("lies where the globe has it", () => {
     for (const port of [singapore, { lat: 60, lon: -179.99 }]) {
       for (const view of [closeView(port, size), { lat: port.lat + 2, lon: port.lon - 1, radius: 7000 }]) {
-        const flat = flatten(view, port);
+        const flat = flatten(view, nearestTo(view, [port]));
         for (const [north, east] of [[0, 0], [0.02, 0.03], [-0.03, 0.01]]) {
           const place = { lat: port.lat + north, lon: port.lon + east };
           const { x, y } = mercator(place);
@@ -49,14 +67,27 @@ describe("map on the globe", () => {
   });
   it("uses a coarser tile where the fine one is missing, and only what is in the window", () => {
     const flat = flatten(closeView(singapore, size), singapore);
-    const all = tilesInView(flat, singapore, MAP_REACH, size, () => true);
+    const all = tilesInView(flat, size, () => true);
     expect(all.length).toBeGreaterThan(0);
     expect(all.length).toBeLessThanOrEqual(16);
     expect(all.every((t) => t.z === flat.zoom)).toBe(true);
     const missing = tileKey(all[0]);
-    const some = tilesInView(flat, singapore, MAP_REACH, size, (key) => key !== missing);
+    const some = tilesInView(flat, size, (key) => key !== missing);
     expect(some[0]).toEqual({ z: all[0].z - 1, x: all[0].x >> 1, y: all[0].y >> 1 });
-    expect(tilesInView(flat, singapore, MAP_REACH, size, () => false)).toEqual([]);
+    expect(tilesInView(flat, size, () => false)).toEqual([]);
+  });
+});
+
+describe("view of the whole way", () => {
+  it("shows every place, across the date line too", () => {
+    for (const places of [[{ lat: 53.7, lon: -0.9 }, { lat: 53.55, lon: 0.3 }], [{ lat: -17, lon: 179.8 }, { lat: -16.5, lon: -179.9 }]]) {
+      const view = areaView(places, size);
+      for (const place of places) {
+        const at = project(view, place);
+        expect(Math.abs(at.x) < size.width / 2 && Math.abs(at.y) < size.height / 2).toBe(true);
+      }
+      expect(limitView(view, size, places).radius).toBeGreaterThan(MAX_RADIUS);
+    }
   });
 });
 
