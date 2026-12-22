@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { VoyageDialog } from "../components/VoyageDialog";
+import { language, t } from "../i18n";
+import { getDb } from "../lib/db/connection";
+import { listSeaService } from "../lib/db/seaService";
+import { listVessels } from "../lib/db/vessels";
+import { deleteVoyage, listVoyages } from "../lib/db/voyages";
+import { formatDate, todayIso } from "../lib/domain/dates";
+import type { SeaService } from "../lib/domain/seaTime";
+import type { Vessel } from "../lib/domain/vessels";
+import { missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
+
+type Entry = { start: string; voyage: Voyage; stay?: never } | { start: string; stay: PortStay; voyage?: never };
+
+/** Voyages and the port stays between them, newest first. */
+function timeline(voyages: Voyage[], stays: PortStay[]): Entry[] {
+  const entries: Entry[] = [
+    ...stays.map((stay) => ({ start: `${stay.from} ${stay.fromTime ?? ""}`, stay })),
+    ...voyages.map((voyage) => ({ start: `${voyage.departure_date} ${voyage.departure_time ?? ""}`, voyage })),
+  ];
+  // On one day: the arrival in port comes after the voyage that ended there, unless times say otherwise.
+  const end = (e: Entry) => (e.stay ? e.stay.to : e.voyage.arrival_date) ?? "9999";
+  return entries.sort((a, b) => b.start.slice(0, 10).localeCompare(a.start.slice(0, 10)) || end(b).localeCompare(end(a)) || b.start.localeCompare(a.start));
+}
+
+const when = (date: string | null, time: string | null) => [formatDate(date), time].filter(Boolean).join(" ");
+
+export function Voyages({ onCareer }: { onCareer: () => void }) {
+  const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[] } | null>(null);
+  /** The voyage being edited, or null inside for a new one. */
+  const [editing, setEditing] = useState<{ voyage: Voyage | null } | null>(null);
+  const [deleting, setDeleting] = useState<Voyage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const today = todayIso();
+
+  const reload = useCallback(async () => {
+    try {
+      const db = await getDb();
+      const [voyages, services, vessels] = await Promise.all([listVoyages(db), listSeaService(db), listVessels(db)]);
+      setData({ voyages, services, vessels });
+    } catch (err) {
+      setError(String(err));
+    }
+  }, []);
+  useEffect(() => void reload(), [reload]);
+
+  const { entries, missing } = useMemo(() => {
+    if (!data) return { entries: [], missing: new Map<number, string>() };
+    return { entries: timeline(data.voyages, portStays(data.voyages, data.services)), missing: missingVoyages(data.voyages, data.services) };
+  }, [data]);
+
+  if (!data) return error ? <div className="notice notice-error">{t.common.error(error)}</div> : null;
+  const { voyages, services, vessels } = data;
+  const current = services.find((s) => s.sign_on <= today && s.sign_off === null) ?? services[0];
+  const v = t.voyages;
+
+  return (
+    <div className="sea-time">
+      <div className="career-head">
+        <h2>{t.tabs.voyages}</h2>
+        {vessels.length > 0 && (
+          <button className="btn btn-primary" onClick={() => setEditing({ voyage: null })}>
+            {v.add}
+          </button>
+        )}
+      </div>
+      {error && <div className="notice notice-error">{t.common.error(error)}</div>}
+      <p className="muted">{v.intro}</p>
+
+      {vessels.length === 0 ? (
+        <>
+          <p>{v.noVessel}</p>
+          <button className="btn btn-primary calendar-btn" onClick={onCareer}>
+            {t.start.toCareer}
+          </button>
+        </>
+      ) : voyages.length === 0 ? (
+        <p className="muted">{v.empty}</p>
+      ) : (
+        <ol className="voyage-list">
+          {entries.map((e) => {
+            if (e.stay) {
+              const { stay } = e;
+              const length = stayLength(stay, today);
+              const known = stay.to !== null || stay.from <= today;
+              return (
+                <li key={`stay-${stay.vessel_id}-${stay.from}-${stay.port.name}-${stay.to}`} className="port-stay">
+                  <strong>{v.inPort(stay.port.name)}</strong>
+                  {known && <span>{length.hours !== null ? v.stayHours(length.days, length.hours) : length.days === 0 ? v.sameDay : t.seaTime.days(length.days)}</span>}
+                  <span className="muted">{stay.to ? `${when(stay.from, stay.fromTime)} – ${when(stay.to, stay.toTime)}` : v.since(when(stay.from, stay.fromTime))}</span>
+                </li>
+              );
+            }
+            const { voyage } = e;
+            const arrivedElsewhere = missing.get(voyage.id);
+            return (
+              <li key={voyage.id} className="voyage">
+                <div className="voyage-main">
+                  <strong className="voyage-route">
+                    {voyage.from_port} <span aria-label={v.to.toLowerCase()}>→</span> {voyage.to_port}
+                  </strong>
+                  <span className="muted">
+                    {[
+                      voyage.vessel_name,
+                      voyage.distance_nm !== null && v.miles(new Intl.NumberFormat(language).format(voyage.distance_nm)),
+                      voyage.cargo,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  {voyage.notes && <p className="notes">{voyage.notes}</p>}
+                  {arrivedElsewhere && <span className="expiry-warning">{v.missing(arrivedElsewhere, voyage.from_port)}</span>}
+                </div>
+                <dl className="facts">
+                  <dt>{v.departure}</dt>
+                  <dd>{when(voyage.departure_date, voyage.departure_time)}</dd>
+                  <dt>{v.arrival}</dt>
+                  <dd>{voyage.arrival_date ? when(voyage.arrival_date, voyage.arrival_time) : <span className="badge badge-valid">{v.underWay}</span>}</dd>
+                </dl>
+                <div className="doc-actions">
+                  <button className="btn btn-small" onClick={() => setEditing({ voyage })}>
+                    {t.actions.edit}
+                  </button>
+                  <button className="btn btn-small btn-danger-quiet" onClick={() => setDeleting(voyage)}>
+                    {t.actions.delete}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {editing && (
+        <VoyageDialog
+          voyage={editing.voyage}
+          voyages={voyages}
+          vessels={vessels}
+          vesselId={current?.vessel_id ?? vessels[0].id}
+          onClose={() => setEditing(null)}
+          onSaved={() => (setEditing(null), void reload())}
+        />
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title={v.deleteTitle}
+          confirmLabel={t.remove.confirm}
+          danger
+          onCancel={() => setDeleting(null)}
+          onConfirm={async () => {
+            try {
+              await deleteVoyage(await getDb(), deleting.id);
+              setDeleting(null);
+              await reload();
+            } catch (err) {
+              setError(String(err));
+            }
+          }}
+        >
+          <p>{v.deleteMessage(`${deleting.from_port} → ${deleting.to_port}`, formatDate(deleting.departure_date))}</p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}

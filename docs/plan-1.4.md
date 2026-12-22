@@ -46,10 +46,12 @@ formulier. Het tabblad Reizen komt in 1.5.
 ## 1.5 — reizen en wereldkaart
 - [x] Stageperiode instellen onder Loopbaan; alle schepen daarbinnen tellen samen, met dagen per schip.
 - [x] Schepenlijst, gevuld vanuit de bestaande periodes; in een periode kies je het schip uit de lijst.
-- [x] Havenlijst met ligging: 3808 havens uit de World Port Index (NGA Pub. 150, uitgave november
-      2026, Amerikaanse overheid, vrij van auteursrecht). Vernieuwen met `scripts/build-ports.py`.
+- [x] Havenlijst met ligging: 3884 havens: 3808 uit de World Port Index (NGA Pub. 150, uitgave
+      november 2026, Amerikaanse overheid, vrij van auteursrecht) en 76 uit Wikidata (CC0). Vernieuwen met `scripts/build-ports.py`.
       Zoeken op naam, andere naam, land en UN/LOCODE is klaar; het keuzeveld komt bij de overtochten.
-- [ ] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender.
+- [x] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender. Een haven
+      wordt bewaard met nummer én naam, omdat havens een nummer of code kunnen delen. Klopt de
+      vertrekhaven niet met de vorige aankomst, dan meldt de app dat er een reis ontbreekt.
 - [ ] Grijze wereldkaart met satellietcirkels op wereld- en continenthoogte; licentie en
       app-grootte controleren.
 - [ ] Statistieken: havens, landen, zeemijlen, dagen op zee en in de haven, langste overtocht.

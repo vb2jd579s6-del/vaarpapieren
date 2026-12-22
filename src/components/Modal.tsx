@@ -25,7 +25,8 @@ export function Modal({ title, onClose, children, footer, wide }: ModalProps) {
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        // React also passes on the Escape of a dialog opened from this one.
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <h2>{title}</h2>

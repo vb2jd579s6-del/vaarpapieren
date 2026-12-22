@@ -16,12 +16,13 @@ import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
 import { Splash } from "./pages/Splash";
 import { Start } from "./pages/Start";
+import { Voyages } from "./pages/Voyages";
 import shield from "./assets/shield.svg";
 import "./styles/fonts.css";
 import "./styles/theme.css";
 import "./styles/app.css";
 
-type Page = "start" | "overview" | "add" | "career" | "settings";
+type Page = "start" | "overview" | "voyages" | "add" | "career" | "settings";
 
 function GearIcon() {
   return (
@@ -113,9 +114,10 @@ export default function App({ initialTabsPosition, initiallyActivated, initialLo
   if (!activated) return <Activation onActivated={markActivated} />;
   if (locked) return <LockScreen onUnlocked={() => setLocked(false)} />;
 
-  const tabs: TabItem<"start" | "overview" | "career">[] = [
+  const tabs: TabItem<"start" | "overview" | "voyages" | "career">[] = [
     { id: "start", label: t.tabs.start },
     { id: "overview", label: t.tabs.overview },
+    { id: "voyages", label: t.tabs.voyages },
     { id: "career", label: t.tabs.career },
   ];
 
@@ -163,6 +165,7 @@ export default function App({ initialTabsPosition, initiallyActivated, initialLo
             onSaved={() => setPage("overview")}
           />
         </div>
+        {page === "voyages" && <Voyages onCareer={() => setPage("career")} />}
         {page === "career" && <Career onAddDocument={(name) => (setPendingName({ name, nonce: Date.now() }), setPage("add"))} />}
         {page === "settings" && (
           <Settings

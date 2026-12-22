@@ -5,6 +5,7 @@ import type { StoredSeaService } from "./db/seaService";
 import { SETTING_KEYS } from "./db/settings";
 import type { Db } from "./db/types";
 import { listVessels } from "./db/vessels";
+import { restoreVoyage, type StoredVoyage } from "./db/voyages";
 import { VESSEL_TYPES, type SeaService } from "./domain/seaTime";
 import { CATEGORIES, type DocumentClass, type DocumentFile } from "./domain/types";
 import { findVessel, type Vessel } from "./domain/vessels";
@@ -27,6 +28,8 @@ export interface ExportManifest {
   seaService: StoredSeaService[];
   /** Since format version 4; before, each period carried the details of its vessel. */
   vessels: Vessel[];
+  /** Since format version 5; missing (empty) before. */
+  voyages: StoredVoyage[];
   settings: Record<string, string>;
 }
 
@@ -43,8 +46,8 @@ export interface ExportedVersion {
 }
 
 export const FORMAT = "vaarpapieren-export";
-/** 2: adds seaService. 3: adds its internship fields. 4: adds vessels. Older files stay importable. */
-export const FORMAT_VERSION = 4;
+/** 2: adds seaService. 3: adds its internship fields. 4: adds vessels. 5: adds voyages. Older files stay importable. */
+export const FORMAT_VERSION = 5;
 export const EXPORT_EXTENSION = "vaarpapieren";
 
 /** Settings that move along; activation stays with the computer. */
@@ -61,7 +64,7 @@ const TRANSFERRED_SETTINGS: string[] = [
 ];
 
 export async function buildExport(db: Db, appVersion: string, now = new Date()): Promise<ExportManifest> {
-  const [classes, versions, files, notificationLog, settingRows, seaService, vessels] = await Promise.all([
+  const [classes, versions, files, notificationLog, settingRows, seaService, vessels, voyages] = await Promise.all([
     listClasses(db),
     db.select<ExportedVersion[]>(
       `SELECT id, class_id, issuing_authority, document_number, issue_date, expiry_date, notes, created_at, updated_at
@@ -72,6 +75,7 @@ export async function buildExport(db: Db, appVersion: string, now = new Date()):
     db.select<{ key: string; value: string }[]>("SELECT key, value FROM setting"),
     db.select<StoredSeaService[]>("SELECT * FROM sea_service ORDER BY id"),
     listVessels(db),
+    db.select<StoredVoyage[]>("SELECT * FROM voyage ORDER BY id"),
   ]);
   const settings = Object.fromEntries(settingRows.filter((r) => TRANSFERRED_SETTINGS.includes(r.key)).map((r) => [r.key, r.value]));
   return {
@@ -85,6 +89,7 @@ export async function buildExport(db: Db, appVersion: string, now = new Date()):
     notificationLog,
     seaService,
     vessels,
+    voyages,
     settings,
   };
 }
@@ -205,6 +210,30 @@ export function parseExport(text: string): ExportManifest {
       (s.planned_sign_off === null || (isStr(s.planned_sign_off) && ISO_DATE.test(s.planned_sign_off as string)));
     if (!ok) fail("invalid sea service");
   }
+  if (d.voyages === undefined && (d.formatVersion as number) < 5) d.voyages = [];
+  if (!Array.isArray(d.voyages)) fail("missing voyages");
+  const isPortId = (v: unknown) => v === null || isInt(v);
+  const isTimeOrNull = (v: unknown) => v === null || (isStr(v) && /^\d{2}:\d{2}$/.test(v));
+  for (const v of d.voyages as unknown[]) {
+    const ok =
+      isObject(v) &&
+      isInt(v.id) &&
+      isInt(v.vessel_id) &&
+      vesselIds.has(v.vessel_id) &&
+      isStr(v.from_port) &&
+      isPortId(v.from_port_id) &&
+      isStr(v.to_port) &&
+      isPortId(v.to_port_id) &&
+      isStr(v.departure_date) &&
+      ISO_DATE.test(v.departure_date) &&
+      isTimeOrNull(v.departure_time) &&
+      (v.arrival_date === null || (isStr(v.arrival_date) && ISO_DATE.test(v.arrival_date) && v.arrival_date >= v.departure_date)) &&
+      isTimeOrNull(v.arrival_time) &&
+      (v.distance_nm === null || typeof v.distance_nm === "number") &&
+      isStrOrNull(v.cargo) &&
+      isStrOrNull(v.notes);
+    if (!ok) fail("invalid voyage");
+  }
   if (!ownVessels) Object.assign(d, splitVessels(d.seaService as SeaService[]));
   return data as ExportManifest;
 }
@@ -216,6 +245,7 @@ export function parseExport(text: string): ExportManifest {
 export async function replaceWithImport(db: Db, m: ExportManifest): Promise<void> {
   await db.execute("DELETE FROM notification_log");
   await db.execute("DELETE FROM sea_service");
+  await db.execute("DELETE FROM voyage");
   await db.execute("DELETE FROM vessel");
   await db.execute("DELETE FROM document_file");
   await db.execute("DELETE FROM document_version");
@@ -253,6 +283,7 @@ export async function replaceWithImport(db: Db, m: ExportManifest): Promise<void
       [s.id, s.vessel_id, s.rank, s.sign_on, s.sign_off, s.notes, s.created_at, s.updated_at, s.counts_for_internship, s.planned_sign_off],
     );
   }
+  for (const v of m.voyages) await restoreVoyage(db, v);
   for (const [key, value] of Object.entries(m.settings)) {
     if (TRANSFERRED_SETTINGS.includes(key)) await db.execute("INSERT INTO setting (key, value) VALUES ($1, $2)", [key, value]);
   }
