@@ -54,11 +54,12 @@ formulier. Het tabblad Reizen komt in 1.5.
 - [x] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender. Een haven
       wordt bewaard met nummer én naam, omdat havens een nummer of code kunnen delen. Klopt de
       vertrekhaven niet met de vorige aankomst, dan meldt de app dat er een reis ontbreekt.
-- [x] Grijze wereldkaart met satellietcirkels op wereld- en continenthoogte, onder Reizen → Kaart.
+- [x] Grijze, draaibare wereldbol met satellietcirkels op wereld- en continenthoogte, onder Reizen →
+      Wereldbol (wens van 22 december 2026: een bol, geen platte kaart).
       Land en meren uit Natural Earth 1:50m (publiek domein); satellietbeeld uit NASA Blue Marble,
-      2 km per pixel (vermelding "NASA Earth Observatory" staat op de kaart). Alles offline; de app
+      2 km per pixel (vermelding "NASA Earth Observatory" staat in beeld). Alles offline; de app
       groeit er ongeveer 8 MB door. Vernieuwen met `scripts/build-map.py`. Ontbreekt een
-      satelliettegel, dan licht de haven op als getekende kaart. Zeekaartprojectie (Mercator).
+      satelliettegel, dan licht de haven op als getekende kaart.
 - [ ] Statistieken: havens, landen, zeemijlen, dagen op zee en in de haven, langste overtocht.
 - [ ] Export en import, teksten in zes talen, alle controles.
 

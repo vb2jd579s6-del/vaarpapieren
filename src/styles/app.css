@@ -399,11 +399,12 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 
 .voyage-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 
-/* World map */
-.world-map-page { display: flex; flex-direction: column; gap: 8px; }
-.world-map { position: relative; height: max(360px, calc(100vh - 170px)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.world-map:active { cursor: grabbing; }
-.world-map canvas { display: block; width: 100%; height: 100%; }
+/* Globe */
+.globe-page { display: flex; flex-direction: column; gap: 8px; }
+.globe { position: relative; height: max(360px, calc(100vh - 170px)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.globe:focus-visible { outline: 2px solid var(--course); outline-offset: 2px; }
+.globe:active { cursor: grabbing; }
+.globe canvas { display: block; width: 100%; height: 100%; }
 .map-port { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .map-port i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 2px var(--accent-contrast); }
 .map-port.selected i { background: var(--course); }

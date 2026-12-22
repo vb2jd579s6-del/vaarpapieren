@@ -1,21 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { t } from "../i18n";
 import { formatDate } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import {
-  CONTINENT_WORLD, fitView, limitView, MAX_WORLD, mercator, project, worldView, zoomAt, type PortVisit, type Size, type View, type VisitedPort,
-} from "../lib/domain/worldMap";
+  between, circleRing, CONTINENT_RADIUS, dragBy, fitView, fromMercator, limitView, MAX_RADIUS, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
+  wholeRadius, zoomAt, type LatLon, type Shape, type Size, type Turn, type View,
+} from "../lib/domain/globe";
+import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
 import { countryName } from "../lib/ports";
 
 interface Place extends VisitedPort {
   port: Port;
   key: string;
-  at: { x: number; y: number };
 }
 
-const SEA = "#07191c";
-const LAND = "#3d4a4c";
+const SEA = "#0c2a2f";
+const LAND = "#4a5759";
 /** Under the satellite image, as on a road map: seen when an image is missing, so a port always lights up. */
 const DRAWN_SEA = "#a5cfe8";
 const DRAWN_LAND = "#f1efe6";
@@ -24,119 +25,134 @@ const RING_SELECTED = "#ee8bd6";
 
 const VISITS_SHOWN = 4;
 const ZOOM_STEP = 1.8;
-const MOVE_MS = 500;
-const SETTLE_MS = 120;
+const MOVE_MS = 700;
+/** Degrees per press of an arrow key, on the whole globe. */
+const KEY_STEP = 12;
 
-/** The lit circle around a port grows with the zoom, from a coin to a coast. */
-const radius = (world: number) => Math.min(90, 14 + world / 120);
+/** The lit circle around a port, as an angle on the globe; it grows with the zoom, from a coin to a coast. */
+const reachOf = (radius: number) => Math.min(90, 14 + radius / 19) / radius;
 
-/** Fills the canvas with sea and land; the world repeats to the left and right, so the date line is no edge. */
-function paintLand(ctx: CanvasRenderingContext2D, land: Land | null, view: View, { width, height }: Size, dpr: number, sea: string, ground: string) {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = sea;
-  ctx.fillRect(0, 0, width, height);
-  if (!land) return;
-  const scale = view.world / land.units;
-  const left = width / 2 - view.x * view.world;
-  const top = height / 2 - view.y * view.world;
-  for (let k = Math.floor(-left / view.world); left + k * view.world < width; k++) {
-    const x = left + k * view.world;
-    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, x * dpr, top * dpr);
-    for (const [shapes, color] of [[land.land, ground], [land.lakes, sea]] as const) {
-      ctx.fillStyle = color;
-      for (const s of shapes) {
-        const visible = s.right * scale + x > 0 && s.left * scale + x < width && s.bottom * scale + top > 0 && s.top * scale + top < height;
-        if (visible) ctx.fill(s.path, "evenodd");
-      }
+/** The land or lakes in view as one path, with the globe's middle at 0, 0. */
+function pathOf(shapes: Shape[], view: View, size: Size): Path2D {
+  const path = new Path2D();
+  if (traceShapes(path, shapes, view, sightOf(view, size))) {
+    path.moveTo(view.radius, 0);
+    path.arc(0, 0, view.radius, 0, 2 * Math.PI);
+  }
+  return path;
+}
+
+/** Per zoom level, pieces of 1/PIECES of the world: small enough to be flat on the globe. */
+const PIECES: Record<(typeof TILE_ZOOMS)[number], number> = { 3: 128, 5: 256 };
+
+/** Lays a satellite tile on the globe piece by piece, only where it touches one of the places. */
+function drawTile(ctx: CanvasRenderingContext2D, image: HTMLImageElement, zoom: (typeof TILE_ZOOMS)[number], tile: { x: number; y: number }, near: readonly LatLon[], reach: number, turn: Turn, radius: number) {
+  const pieces = PIECES[zoom] / 2 ** zoom;
+  const cut = TILE_SIZE / pieces;
+  // A piece reaches at most this far from its own middle.
+  const enough = Math.cos(Math.min(Math.PI, reach + (Math.SQRT1_2 * 2 * Math.PI) / PIECES[zoom]));
+  const centres = near.map(toVector);
+  const at = (i: number, j: number) => toVector(fromMercator((tile.x + i / pieces) / 2 ** zoom, (tile.y + j / pieces) / 2 ** zoom));
+  for (let j = 0; j < pieces; j++) {
+    for (let i = 0; i < pieces; i++) {
+      const [mx, my, mz] = at(i + 0.5, j + 0.5);
+      if (!centres.some(([x, y, z]) => x * mx + y * my + z * mz > enough)) continue;
+      const [a, b, c, d] = [turned(turn, at(i, j)), turned(turn, at(i + 1, j)), turned(turn, at(i, j + 1)), turned(turn, at(i + 1, j + 1))];
+      if (a[2] < 0 && b[2] < 0 && c[2] < 0 && d[2] < 0) continue;
+      const [ux, uy] = [((b[0] - a[0] + d[0] - c[0]) / 2) * radius, (-(b[1] - a[1] + d[1] - c[1]) / 2) * radius];
+      const [vx, vy] = [((c[0] - a[0] + d[0] - b[0]) / 2) * radius, (-(c[1] - a[1] + d[1] - b[1]) / 2) * radius];
+      const [x, y] = [((a[0] + b[0] + c[0] + d[0]) / 4) * radius, (-(a[1] + b[1] + c[1] + d[1]) / 4) * radius];
+      ctx.save();
+      ctx.transform(ux / cut, uy / cut, vx / cut, vy / cut, x - (ux + vx) / 2, y - (uy + vy) / 2);
+      // Slightly larger, against hairlines between the pieces.
+      const more = (0.7 * cut) / Math.max(1, Math.min(Math.hypot(ux, uy), Math.hypot(vx, vy)));
+      ctx.drawImage(image, i * cut, j * cut, cut, cut, -more / 2, -more / 2, cut + more, cut + more);
+      ctx.restore();
     }
   }
+}
+
+function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[], selected: string | null, view: View, size: Size, dpr: number, onReady: () => void) {
+  const { radius } = view;
+  const disc = new Path2D();
+  disc.arc(0, 0, radius, 0, 2 * Math.PI);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
+  ctx.clearRect(0, 0, size.width, size.height);
+  ctx.translate(size.width / 2, size.height / 2);
 
-/** The grey map drawn once, larger than the window, and moved along while dragging and zooming. */
-interface Sheet {
-  canvas: HTMLCanvasElement;
-  land: Land | null;
-  view: View;
-  size: Size;
-  dpr: number;
-}
+  // A thin glow, so the globe stands out from the page.
+  const glow = ctx.createRadialGradient(0, 0, radius, 0, 0, radius + 14);
+  glow.addColorStop(0, "rgba(143, 216, 210, 0.2)");
+  glow.addColorStop(1, "rgba(143, 216, 210, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(-size.width / 2, -size.height / 2, size.width, size.height);
 
-const SHEET_MARGIN = 1.5;
+  const paths = land && { land: pathOf(land.land, view, size), lakes: pathOf(land.lakes, view, size) };
+  const paint = (sea: string, ground: string) => {
+    ctx.fillStyle = sea;
+    ctx.fill(disc);
+    if (!paths) return;
+    ctx.fillStyle = ground;
+    ctx.fill(paths.land, "evenodd");
+    ctx.fillStyle = sea;
+    ctx.fill(paths.lakes, "evenodd");
+  };
+  paint(SEA, LAND);
 
-/** Reuses the sheet while it covers the window and is not stretched too much; `crisp` allows no stretching. */
-function sheetFor(old: Sheet | null, land: Land | null, view: View, size: Size, dpr: number, crisp: boolean): Sheet {
-  if (old && old.land === land && old.dpr === dpr) {
-    const stretch = view.world / old.view.world;
-    const middle = project(view, old.view);
-    const covers = Math.abs(middle.x) + size.width / 2 <= (old.size.width / 2) * stretch && Math.abs(middle.y) + size.height / 2 <= (old.size.height / 2) * stretch;
-    if (covers && (crisp ? stretch === 1 : stretch > 0.6 && stretch < 1.8)) return old;
-  }
-  const canvas = old?.canvas ?? document.createElement("canvas");
-  const large = { width: Math.round(size.width * SHEET_MARGIN), height: Math.round(size.height * SHEET_MARGIN) };
-  const [w, h] = [Math.round(large.width * dpr), Math.round(large.height * dpr)];
-  if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
-  paintLand(canvas.getContext("2d")!, land, view, large, dpr, SEA, LAND);
-  return { canvas, land, view, size: large, dpr };
-}
+  // Darker towards the edge, which makes it a ball.
+  const shade = ctx.createRadialGradient(-radius * 0.25, -radius * 0.3, radius * 0.3, 0, 0, radius);
+  shade.addColorStop(0, "rgba(3, 12, 14, 0)");
+  shade.addColorStop(0.7, "rgba(3, 12, 14, 0.18)");
+  shade.addColorStop(1, "rgba(3, 12, 14, 0.6)");
+  const shadeDisc = () => {
+    ctx.fillStyle = shade;
+    ctx.fill(disc);
+  };
+  shadeDisc();
 
-function draw(ctx: CanvasRenderingContext2D, sheet: Sheet, places: Place[], selected: string | null, view: View, size: Size, onReady: () => void) {
-  const { land, dpr } = sheet;
-  const { width, height } = size;
-  const left = width / 2 - view.x * view.world;
-  const top = height / 2 - view.y * view.world;
+  const reach = reachOf(radius);
+  const turn = turnTo(view);
+  const lit = places.filter(({ port }) => {
+    const at = project(view, port);
+    const r = reach * radius;
+    return at.front > -Math.sin(reach) && Math.abs(at.x) < size.width / 2 + r && Math.abs(at.y) < size.height / 2 + r;
+  });
+  if (lit.length === 0) return;
 
-  const stretch = view.world / sheet.view.world;
-  const middle = project(view, sheet.view);
-  const [w, h] = [sheet.size.width * stretch, sheet.size.height * stretch];
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.drawImage(sheet.canvas, width / 2 + middle.x - w / 2, height / 2 + middle.y - h / 2, w, h);
-
-  const r = radius(view.world);
-  const circles = places
-    .map((p) => ({ key: p.key, ...project(view, p.at) }))
-    .map((c) => ({ key: c.key, x: c.x + width / 2, y: c.y + height / 2 }))
-    .filter((c) => c.x > -r && c.x < width + r && c.y > -r && c.y < height + r);
-  if (circles.length === 0) return;
-
+  const circles = lit.map((p) => {
+    const path = new Path2D();
+    traceRing(path, circleRing(p.port, reach), turn, radius);
+    path.closePath();
+    return { key: p.key, path };
+  });
   // Rings first: the light covers their inner half, so touching circles become one shape.
   ctx.lineWidth = 4;
   for (const c of [...circles].sort((a, b) => Number(a.key === selected) - Number(b.key === selected))) {
     ctx.strokeStyle = c.key === selected ? RING_SELECTED : RING;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, r, 0, 2 * Math.PI);
-    ctx.stroke();
+    ctx.stroke(c.path);
   }
   ctx.save();
-  ctx.beginPath();
-  for (const c of circles) {
-    ctx.moveTo(c.x + r, c.y);
-    ctx.arc(c.x, c.y, r, 0, 2 * Math.PI);
-  }
-  ctx.clip();
+  const light = new Path2D();
+  for (const c of circles) light.addPath(c.path);
+  ctx.clip(light);
 
-  const sharp = view.world * dpr > TILE_SIZE * 2 ** TILE_ZOOMS[0];
+  const sharp = 2 * Math.PI * radius * dpr > TILE_SIZE * 2 ** TILE_ZOOMS[0];
   const layers = (sharp ? TILE_ZOOMS : TILE_ZOOMS.slice(0, 1)).map((zoom) => {
-    const count = 2 ** zoom;
-    const tile = view.world / count;
-    const images = new Map<string, { image: HTMLImageElement | null; x: number; y: number }>();
-    for (const c of circles) {
-      for (let x = Math.floor((c.x - r - left) / tile); x * tile + left < c.x + r; x++) {
-        for (let y = Math.max(0, Math.floor((c.y - r - top) / tile)); y < count && y * tile + top < c.y + r; y++) {
-          const key = `${x} ${y}`;
-          if (!images.has(key)) images.set(key, { image: satelliteTile(zoom, ((x % count) + count) % count, y, onReady), x, y });
-        }
+    const tiles = new Map<string, { x: number; y: number; near: LatLon[] }>();
+    for (const { port } of lit) {
+      for (const { x, y } of tilesAround(port, reach, zoom)) {
+        const tile = tiles.get(`${x} ${y}`);
+        if (tile) tile.near.push(port);
+        else tiles.set(`${x} ${y}`, { x, y, near: [port] });
       }
     }
-    return { tile, images: [...images.values()] };
+    return { zoom, tiles: [...tiles.values()].map((tile) => ({ ...tile, image: satelliteTile(zoom, tile.x, tile.y, onReady) })) };
   });
   // Only what is seen: the drawn map and the coarse image are for where a sharper one is missing.
-  const complete = layers.map((layer) => layer.images.every((i) => i.image));
-  const first = complete.lastIndexOf(true);
-  if (first < 0) paintLand(ctx, land, view, size, dpr, DRAWN_SEA, DRAWN_LAND);
-  for (const { tile, images } of layers.slice(Math.max(0, first))) {
-    // Half a pixel larger, against hairlines between tiles.
-    for (const { image, x, y } of images) if (image) ctx.drawImage(image, left + x * tile, top + y * tile, tile + 0.5, tile + 0.5);
+  const first = layers.map((layer) => layer.tiles.every((tile) => tile.image)).lastIndexOf(true);
+  if (first < 0) paint(DRAWN_SEA, DRAWN_LAND);
+  for (const { zoom, tiles } of layers.slice(Math.max(0, first))) {
+    for (const tile of tiles) if (tile.image) drawTile(ctx, tile.image, zoom, tile, tile.near, reach, turn, radius);
   }
   ctx.restore();
 }
@@ -166,9 +182,9 @@ function visitText({ arrived, left }: PortVisit): string {
   return arrived ? `${t.voyages.arrival} ${formatDate(arrived)}` : `${t.voyages.departure} ${formatDate(left)}`;
 }
 
-/** The world in grey, lit up around every port the user has been to. */
-export function WorldMap({ visited }: { visited: VisitedPort[] }) {
-  const m = t.voyages.map;
+/** A globe in grey to turn around, lit up around every port the user has been to. */
+export function Globe({ visited }: { visited: VisitedPort[] }) {
+  const m = t.voyages.globe;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -178,17 +194,16 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
   /** Goes up when a satellite tile has arrived, to draw again. */
   const [ready, setReady] = useState(0);
   const animation = useRef(0);
-  const sheet = useRef<Sheet | null>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
   const places = useMemo(
-    () => visited.flatMap((v): Place[] => (v.port ? [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, at: mercator(v.port.lat, v.port.lon) }] : [])),
+    () => visited.flatMap((v): Place[] => (v.port ? [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}` }] : [])),
     [visited],
   );
   const unplaced = visited.filter((v) => !v.port).map((v) => v.ref.name);
 
   useEffect(() => {
-    loadLand().then(setLand, (err) => console.error("Could not read the map", err));
+    loadLand().then(setLand, (err) => console.error("Could not read the coastlines", err));
     return () => cancelAnimationFrame(animation.current);
   }, []);
 
@@ -201,7 +216,7 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
 
   // Opens on all visited ports together; after that a resize keeps the view.
   useEffect(() => {
-    if (size) setView((v) => (v ? limitView(v, size) : fitView(places.map((p) => p.at), size)));
+    if (size) setView((v) => (v ? limitView(v, size) : fitView(places.map((p) => p.port), size)));
   }, [size, places]);
 
   const redraw = useCallback(() => setReady((n) => n + 1), []);
@@ -212,14 +227,7 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
     const dpr = window.devicePixelRatio || 1;
     const [w, h] = [Math.round(size.width * dpr), Math.round(size.height * dpr)];
     if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
-    const show = (crisp: boolean) => {
-      sheet.current = sheetFor(sheet.current, land, view, size, dpr, crisp);
-      draw(ctx, sheet.current, places, selected, view, size, redraw);
-    };
-    show(false);
-    // Once the map stands still, the coastlines are drawn sharp again.
-    const settled = setTimeout(() => sheet.current?.view.world !== view.world && show(true), SETTLE_MS);
-    return () => clearTimeout(settled);
+    draw(ctx, land, places, selected, view, size, dpr, redraw);
   }, [land, places, selected, view, size, ready, redraw]);
 
   const zoomBy = useCallback((factor: number, dx: number, dy: number) => {
@@ -267,14 +275,10 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
     if (!view || !size) return;
     const goal = limitView(target, size);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setView(goal);
-    const from = view;
-    const dx = goal.x - from.x - Math.round(goal.x - from.x);
     const begin = performance.now();
     const step = (now: number) => {
       const p = Math.min(1, Math.max(0, now - begin) / MOVE_MS);
-      const e = p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
-      const world = from.world * (goal.world / from.world) ** e;
-      setView(limitView({ world, x: from.x + dx * e, y: from.y + (goal.y - from.y) * e }, size));
+      setView(between(view, goal, p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2));
       if (p < 1) animation.current = requestAnimationFrame(step);
     };
     animation.current = requestAnimationFrame(step);
@@ -282,7 +286,7 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
 
   const choose = (place: Place) => {
     setSelected(place.key);
-    if (view && view.world < CONTINENT_WORLD * 0.7) moveTo({ ...place.at, world: CONTINENT_WORLD });
+    if (view) moveTo({ lat: place.port.lat, lon: place.port.lon, radius: view.radius < CONTINENT_RADIUS * 0.7 ? CONTINENT_RADIUS : view.radius });
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -296,28 +300,47 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
     if (!from || !size) return;
     const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
     drag.current = { x: e.clientX, y: e.clientY };
-    setView((v) => v && limitView({ ...v, x: v.x - dx / v.world, y: v.y - dy / v.world }, size));
+    setView((v) => v && dragBy(v, dx, dy, size));
   };
   const onPointerEnd = () => {
     drag.current = null;
   };
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget || !size || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "+" || e.key === "=") zoomBy(ZOOM_STEP, 0, 0);
+    else if (e.key === "-") zoomBy(1 / ZOOM_STEP, 0, 0);
+    else {
+      const [east, north] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key] ?? [0, 0];
+      if (!east && !north) return;
+      cancelAnimationFrame(animation.current);
+      setView((v) => {
+        if (!v) return v;
+        const step = (KEY_STEP * wholeRadius(size)) / v.radius;
+        return limitView({ ...v, lon: v.lon + east * step, lat: v.lat + north * step }, size);
+      });
+    }
+    e.preventDefault();
+  };
+
   const markers =
     view && size
       ? places
-          .map((place) => ({ place, key: place.key, name: place.port.name, ...project(view, place.at) }))
-          .filter((p) => Math.abs(p.x) < size.width / 2 && Math.abs(p.y) < size.height / 2)
+          .map((place) => ({ place, key: place.key, name: place.port.name, ...project(view, place.port) }))
+          .filter((p) => p.front > 0.03 && Math.abs(p.x) < size.width / 2 && Math.abs(p.y) < size.height / 2)
       : [];
   const names = placeNames(markers, selected);
   const chosen = places.find((p) => p.key === selected);
 
   return (
-    <div className="world-map-page">
+    <div className="globe-page">
       <div
         ref={frame}
-        className="world-map"
+        className="globe"
         role="group"
+        tabIndex={0}
         aria-label={m.label}
+        onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -340,23 +363,23 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
         ))}
 
         <div className="map-buttons">
-          <button className="icon-btn" aria-label={m.zoomIn} title={m.zoomIn} disabled={view !== null && view.world >= MAX_WORLD} onClick={() => zoomBy(ZOOM_STEP, 0, 0)}>
+          <button className="icon-btn" aria-label={m.zoomIn} title={m.zoomIn} disabled={view !== null && view.radius >= MAX_RADIUS} onClick={() => zoomBy(ZOOM_STEP, 0, 0)}>
             +
           </button>
           <button
             className="icon-btn"
             aria-label={m.zoomOut}
             title={m.zoomOut}
-            disabled={view !== null && size !== null && view.world <= worldView(size).world}
+            disabled={view !== null && size !== null && view.radius <= wholeRadius(size)}
             onClick={() => zoomBy(1 / ZOOM_STEP, 0, 0)}
           >
             −
           </button>
-          <button className="btn btn-small" onClick={() => size && moveTo(worldView(size))}>
-            {m.world}
+          <button className="btn btn-small" onClick={() => view && size && moveTo({ ...view, radius: wholeRadius(size) })}>
+            {m.whole}
           </button>
           {places.length > 0 && (
-            <button className="btn btn-small" onClick={() => size && moveTo(fitView(places.map((p) => p.at), size))}>
+            <button className="btn btn-small" onClick={() => size && moveTo(fitView(places.map((p) => p.port), size))}>
               {m.myPorts}
             </button>
           )}
@@ -385,7 +408,7 @@ export function WorldMap({ visited }: { visited: VisitedPort[] }) {
         )}
         <p className="map-credits">{m.credits("NASA Earth Observatory", "Natural Earth")}</p>
       </div>
-      {unplaced.length > 0 && <p className="field-hint">{m.notOnMap(unplaced.join(", "))}</p>}
+      {unplaced.length > 0 && <p className="field-hint">{m.notOnGlobe(unplaced.join(", "))}</p>}
     </div>
   );
 }
