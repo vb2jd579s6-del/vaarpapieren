@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Globe } from "../components/Globe";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { VoyageDialog } from "../components/VoyageDialog";
-import { Globe } from "../components/Globe";
+import { VoyageStats } from "../components/VoyageStats";
 import { language, t } from "../i18n";
 import { getDb } from "../lib/db/connection";
 import { listSeaService } from "../lib/db/seaService";
@@ -14,6 +15,7 @@ import type { SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
 import { missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
 import { visitedPorts } from "../lib/domain/visitedPorts";
+import { voyageStats } from "../lib/domain/voyageStats";
 import { loadPorts } from "../lib/ports";
 
 type Entry = { start: string; voyage: Voyage; stay?: never } | { start: string; stay: PortStay; voyage?: never };
@@ -33,7 +35,7 @@ const when = (date: string | null, time: string | null) => [formatDate(date), ti
 
 export function Voyages({ onCareer }: { onCareer: () => void }) {
   const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[]; ports: Port[] } | null>(null);
-  const [view, setView] = useState<"list" | "globe">("list");
+  const [view, setView] = useState<"list" | "globe" | "stats">("list");
   /** The voyage being edited, or null inside for a new one. */
   const [editing, setEditing] = useState<{ voyage: Voyage | null } | null>(null);
   const [deleting, setDeleting] = useState<Voyage | null>(null);
@@ -51,15 +53,21 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
   }, []);
   useEffect(() => void reload(), [reload]);
 
-  const { entries, missing } = useMemo(() => {
-    if (!data) return { entries: [], missing: new Map<number, string>() };
-    return { entries: timeline(data.voyages, portStays(data.voyages, data.services)), missing: missingVoyages(data.voyages, data.services) };
-  }, [data]);
+  const found = useMemo(() => {
+    if (!data) return null;
+    const stays = portStays(data.voyages, data.services);
+    const visited = visitedPorts(data.voyages, data.ports, today);
+    return {
+      entries: timeline(data.voyages, stays),
+      missing: missingVoyages(data.voyages, data.services),
+      visited,
+      stats: voyageStats(data.voyages, stays, visited, today),
+    };
+  }, [data, today]);
 
-  const visited = useMemo(() => (data ? visitedPorts(data.voyages, data.ports, today) : []), [data, today]);
-
-  if (!data) return error ? <div className="notice notice-error">{t.common.error(error)}</div> : null;
+  if (!data || !found) return error ? <div className="notice notice-error">{t.common.error(error)}</div> : null;
   const { voyages, services, vessels } = data;
+  const { entries, missing, visited, stats } = found;
   const current = services.find((s) => s.sign_on <= today && s.sign_off === null) ?? services[0];
   const v = t.voyages;
 
@@ -76,6 +84,7 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
               segments={[
                 { id: "list", label: v.globe.list },
                 { id: "globe", label: v.globe.globe },
+                { id: "stats", label: v.stats.title },
               ]}
             />
           )}
@@ -100,6 +109,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
         <p className="muted">{v.empty}</p>
       ) : view === "globe" ? (
         <Globe visited={visited} />
+      ) : view === "stats" ? (
+        <VoyageStats stats={stats} />
       ) : (
         <ol className="voyage-list">
           {entries.map((e) => {

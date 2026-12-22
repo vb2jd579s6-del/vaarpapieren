@@ -132,8 +132,8 @@ export interface StayLength {
   hours: number | null;
 }
 
-/** How long a stay lasted; up to `today` while still there. */
-export function stayLength(s: PortStay, today: string): StayLength {
+/** How long a stay (or a voyage) lasted; up to `today` while it goes on. */
+export function stayLength(s: Pick<PortStay, "from" | "fromTime" | "to" | "toTime">, today: string): StayLength {
   const days = Math.max(0, daysBetween(s.from, s.to ?? today));
   if (!s.fromTime || !s.toTime) return { days, hours: null };
   const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
