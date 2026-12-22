@@ -12,6 +12,11 @@ export const tl: Messages = {
     wrong: "Hindi tama ang code na ito.",
     error: "Hindi na-activate.",
   },
+  startError: {
+    title: "Hindi mabuksan ang data mo",
+    text: "Walang nabura: nasa computer pa rin na ito ang mga dokumento at data mo. I-restart ang app. Kung lumabas ulit ang mensaheng ito, itago ang teksto sa ibaba.",
+    restart: "I-restart",
+  },
   lock: {
     title: "Naka-lock ang Vaarpapieren",
     hint: "I-unlock gamit ang Touch ID o ang iyong password.",
@@ -192,7 +197,7 @@ export const tl: Messages = {
     installError: "Hindi na-update.",
     updatesHint: "Naghahanap lang ng update ang app kapag pinindot mo ang button na ito. Mananatili ang iyong mga dokumento sa isang update.",
     transferSection: "Ilipat ang data",
-    transferHint: "Ilipat ang lahat ng iyong dokumento, file at setting sa ibang computer, Mac o Windows. Mag-export dito, at i-import ang file sa kabilang computer. Hindi kasama ang activation.",
+    transferHint: "Ilipat ang lahat ng iyong dokumento, file, sea time, biyahe at setting sa ibang computer, Mac o Windows. Mag-export dito, at i-import ang file sa kabilang computer. Hindi kasama ang activation.",
     exportData: "I-export…",
     importData: "I-import…",
     exporting: "Nag-e-export…",
@@ -201,7 +206,7 @@ export const tl: Messages = {
     exportDone: (path: string) => `Na-save: ${path}`,
     importTitle: "I-import ang data?",
     importConfirm: (documents: number, date: string) =>
-      `May ${documents === 1 ? "1 dokumento" : `${documents} dokumento`} ang file na ito (na-export noong ${date}). Papalitan ang lahat ng kasalukuyang dokumento, file at setting sa computer na ito. Awtomatikong gagawa muna ng backup.`,
+      `May ${documents === 1 ? "1 dokumento" : `${documents} dokumento`} ang file na ito (na-export noong ${date}). Papalitan ang lahat ng kasalukuyang dokumento, file, sea time, biyahe at setting sa computer na ito. Awtomatikong gagawa muna ng backup.`,
     importReplace: "Palitan at i-import",
     importDoneTitle: "Na-import",
     importDone: (documents: number, backup: string) =>

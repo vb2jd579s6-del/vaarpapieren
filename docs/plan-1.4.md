@@ -62,7 +62,13 @@ formulier. Het tabblad Reizen komt in 1.5.
       satelliettegel, dan licht de haven op als getekende kaart.
 - [x] Statistieken onder Reizen → Statistieken: havens, landen, zeemijlen, dagen op zee en in de
       haven, langste overtocht. Alleen wat al gevaren is; reizen zonder afstand worden gemeld.
-- [ ] Export en import, teksten in zes talen, alle controles.
+- [x] Export en import, teksten in zes talen, alle controles. Op 22 december 2026 getest met een losse
+      testversie (eigen app-naam en thuismap): gegevens van de echte 1.4.0 gaan goed over, en
+      exportbestanden van 1.4 en 1.5 komen compleet terug. Gevonden en hersteld: de migratie van de
+      schepenlijst mislukte op de SQLite in de app (3.46; de TypeScript-tests draaien op een nieuwere).
+      Daarom test `cargo test` de migraties nu met dezelfde SQLite als de app. Mislukt een migratie
+      toch, dan toont de app een melding in plaats van stil door te gaan.
+- [ ] Uitbrengen als 1.5.0, als de gebruiker daarom vraagt.
 
 ## 1.6 — haven van dichtbij
 - Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:

@@ -255,6 +255,7 @@ select.input {
 .activation-card img { width: 64px; align-self: center; }
 .activation-card h1 { margin: 0; font-size: 20px; }
 .activation-card p { margin: 0; }
+.start-error { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; font-size: 13px; }
 .activation-card .field { text-align: left; }
 .version-line { margin: 0; }
 .fieldset .notice { margin: 0; }

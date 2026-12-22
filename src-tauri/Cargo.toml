@@ -30,6 +30,9 @@ tauri-plugin-fs = "2.7.1"
 tauri-plugin-single-instance = "2.5.4"
 zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+# The same SQLite as tauri-plugin-sql uses in the app, to test the migrations with (src/lib.rs).
+[dev-dependencies]
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

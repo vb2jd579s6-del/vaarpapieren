@@ -36,8 +36,11 @@ CREATE TABLE sea_service_new (
 
 INSERT INTO sea_service_new (id, vessel_id, rank, sign_on, sign_off, notes, counts_for_internship, planned_sign_off, created_at, updated_at)
 SELECT s.id,
-       (SELECT v.id FROM vessel v WHERE lower(v.name) = lower(trim(s.vessel_name))
-        ORDER BY coalesce(v.imo_number, '') = trim(coalesce(s.imo_number, '')) DESC, v.id LIMIT 1),
+       coalesce(
+         (SELECT MIN(v.id) FROM vessel v
+          WHERE lower(v.name) = lower(trim(s.vessel_name)) AND coalesce(v.imo_number, '') = trim(coalesce(s.imo_number, ''))),
+         (SELECT MIN(v.id) FROM vessel v WHERE lower(v.name) = lower(trim(s.vessel_name)))
+       ),
        s.rank, s.sign_on, s.sign_off, s.notes, s.counts_for_internship, s.planned_sign_off, s.created_at, s.updated_at
 FROM sea_service s;
 

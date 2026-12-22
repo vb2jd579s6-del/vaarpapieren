@@ -12,6 +12,11 @@ export const en: Messages = {
     wrong: "This code is not correct.",
     error: "Activation failed.",
   },
+  startError: {
+    title: "Your data could not be opened",
+    text: "Nothing was deleted: your documents and data are still on this computer. Restart the app. If this message keeps coming back, keep the text below.",
+    restart: "Restart",
+  },
   lock: {
     title: "Vaarpapieren is locked",
     hint: "Unlock with Touch ID or your password.",
@@ -192,7 +197,7 @@ export const en: Messages = {
     installError: "Updating failed.",
     updatesHint: "The app only looks for updates when you press this button. Your documents stay as they are during an update.",
     transferSection: "Transfer data",
-    transferHint: "Move all your documents, files and settings to another computer, Mac or Windows. Export here, then import the file on the other computer. The activation does not move along.",
+    transferHint: "Move all your documents, files, sea time, voyages and settings to another computer, Mac or Windows. Export here, then import the file on the other computer. The activation does not move along.",
     exportData: "Export…",
     importData: "Import…",
     exporting: "Exporting…",
@@ -201,7 +206,7 @@ export const en: Messages = {
     exportDone: (path: string) => `Saved: ${path}`,
     importTitle: "Import data?",
     importConfirm: (documents: number, date: string) =>
-      `This file contains ${documents === 1 ? "1 document" : `${documents} documents`} (exported on ${date}). All your current documents, files and settings on this computer will be replaced. A backup is made automatically first.`,
+      `This file contains ${documents === 1 ? "1 document" : `${documents} documents`} (exported on ${date}). All your current documents, files, sea time, voyages and settings on this computer will be replaced. A backup is made automatically first.`,
     importReplace: "Replace and import",
     importDoneTitle: "Imported",
     importDone: (documents: number, backup: string) =>
