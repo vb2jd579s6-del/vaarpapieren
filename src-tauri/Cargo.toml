@@ -34,6 +34,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 flate2 = "1"
+tokio = { version = "1", default-features = false, features = ["time"] }
 
 # The same SQLite as tauri-plugin-sql uses in the app, to test the migrations with (src/lib.rs).
 [dev-dependencies]

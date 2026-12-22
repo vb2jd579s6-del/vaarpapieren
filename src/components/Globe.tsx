@@ -4,14 +4,16 @@ import { language, t } from "../i18n";
 import { formatDate } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import {
-  between, circleRing, CONTINENT_RADIUS, dragBy, fitView, fromMercator, limitView, MAP_REACH, maxRadius, moveBy, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
+  between, circleRing, CONTINENT_RADIUS, distance, dragBy, fitView, fromMercator, limitView, MAP_REACH, maxRadius, moveBy, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
   wholeRadius, zoomAt, type LatLon, type Shape, type Size, type Turn, type View,
 } from "../lib/domain/globe";
 import { areaPoints, areaView, closeView, DRAWN_FROM, mapId, type MapArea } from "../lib/domain/portMap";
+import { PHOTO_KINDS, photoSource, type PhotoSource } from "../lib/domain/portPhoto";
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
 import { drawPortMap, MAP_LAND, MAP_SEA, type Box, type Circle } from "../lib/drawPortMap";
+import { drawPortPhoto } from "../lib/drawPortPhoto";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
-import { answerQuestion, cancelPortMap, downloadPlan, findPortMaps, leavePortMaps, onPortMaps, planPortMap, portMaps, readPortMap, stopPortMap } from "../lib/portMaps";
+import { answerQuestion, cancelPortMap, downloadPlan, findPortMaps, leavePortMaps, onPortMaps, photoPlan, planPortMap, planPortPhoto, portMaps, readPortMap, stopPortMap, type SavedPhoto } from "../lib/portMaps";
 import { countryName } from "../lib/ports";
 
 interface Place extends VisitedPort {
@@ -19,7 +21,8 @@ interface Place extends VisitedPort {
   key: string;
   /** What its drawn map covers, when that is on this computer. */
   area: MapArea | undefined;
-  /** The same as points: along this water, a strip of the map lights up. */
+  photo: SavedPhoto | undefined;
+  /** The same as points, or that of the photo when there is no map: along this water, a strip lights up. */
   strip: LatLon[];
 }
 
@@ -77,7 +80,7 @@ function drawTile(ctx: CanvasRenderingContext2D, image: HTMLImageElement, zoom: 
   }
 }
 
-function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[], selected: string | null, view: View, size: Size, dpr: number, onReady: () => void) {
+function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[], selected: string | null, photos: boolean, view: View, size: Size, dpr: number, onReady: () => void) {
   const { radius } = view;
   const disc = new Path2D();
   disc.arc(0, 0, radius, 0, 2 * Math.PI);
@@ -167,11 +170,15 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
     const names = lit.map(({ port }): Box => ({ ...project(view, port), w: 90, h: 64 }));
     const labels: (() => void)[] = [];
     lit.forEach((place, i) => {
-      if (!place.area) return;
-      readPortMap(mapId(place.port), onReady);
+      const { area, photo, port, strip } = place;
+      if (!area && !photo) return;
       ctx.save();
       ctx.clip(circles[i].path);
-      labels.push(drawPortMap(ctx, place.strip, view, size, circles[i].strip, language, names));
+      if (area) {
+        readPortMap(mapId(port), onReady);
+        labels.push(drawPortMap(ctx, strip, view, size, circles[i].strip, language, names));
+      }
+      if (photo && photos) drawPortPhoto(ctx, mapId(port), port, photo.area, view, size, dpr, onReady);
       ctx.restore();
     });
     ctx.restore();
@@ -201,9 +208,9 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
   ctx.restore();
 }
 
-/** The strip that a map would cover, in white, to see its size before downloading it. */
-function drawPlan(ctx: CanvasRenderingContext2D, points: LatLon[], view: View) {
-  const wide = Math.max(2, MAP_REACH * view.radius);
+/** The strip that a map or photo would cover, in white, to see its size before downloading it. */
+function drawPlan(ctx: CanvasRenderingContext2D, points: LatLon[], reach: number, view: View) {
+  const wide = Math.max(2, reach * view.radius);
   const path = new Path2D();
   for (const point of points) {
     const { x, y, front } = project(view, point);
@@ -248,6 +255,18 @@ const MAP_SOURCE = [
   ["Data from OpenStreetMap", "https://www.openstreetmap.org/copyright"],
 ] as const;
 
+/** The same for the photos. */
+const PHOTO_CREDITS: Record<PhotoSource, readonly (readonly [text: string, url?: string])[]> = {
+  pdok: [["Beeldmateriaal.nl", "https://www.beeldmateriaal.nl/"], ["PDOK", "https://www.pdok.nl/"], ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]],
+  eox: [
+    ["EOxCloudless https://cloudless.eox.at", "https://cloudless.eox.at"],
+    ["by"],
+    ["EOX IT Services GmbH", "https://eox.at"],
+    ["(Contains modified Copernicus Sentinel data 2016 & 2017)"],
+    ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+  ],
+};
+
 function selectedId(places: Place[], selected: string | null): string | null {
   const place = places.find((p) => p.key === selected);
   return place ? mapId(place.port) : null;
@@ -264,6 +283,8 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   /** Goes up when a satellite tile has arrived, to draw again. */
   const [ready, setReady] = useState(0);
+  /** Whether the photos of ports are shown, or the drawn maps beneath them. */
+  const [photos, setPhotos] = useState(true);
   const animation = useRef(0);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -273,9 +294,11 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
       visited.flatMap((v): Place[] => {
         if (!v.port) return [];
         const area = maps.saved.get(mapId(v.port))?.area;
-        return [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, area, strip: area ? [v.port, ...areaPoints(area)] : [] }];
+        const photo = maps.photos.get(mapId(v.port));
+        const covered = area ?? photo?.area;
+        return [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, area, photo, strip: covered ? [v.port, ...areaPoints(covered)] : [] }];
       }),
-    [visited, maps.saved],
+    [visited, maps.saved, maps.photos],
   );
   const plan = maps.plan && maps.plan.id === selectedId(places, selected) ? maps.plan : null;
   const planned = useMemo(() => (plan ? areaPoints(plan.area) : []), [plan]);
@@ -314,9 +337,9 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     const dpr = window.devicePixelRatio || 1;
     const [w, h] = [Math.round(size.width * dpr), Math.round(size.height * dpr)];
     if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
-    draw(ctx, land, places, selected, view, size, dpr, redraw);
-    if (planned.length > 0) drawPlan(ctx, planned, view);
-  }, [land, planned, places, selected, view, size, ready, redraw]);
+    draw(ctx, land, places, selected, photos, view, size, dpr, redraw);
+    if (plan) drawPlan(ctx, planned, plan.reach, view);
+  }, [land, plan, planned, places, selected, photos, view, size, ready, redraw]);
 
   const zoomBy = useCallback((factor: number, dx: number, dy: number) => {
     cancelAnimationFrame(animation.current);
@@ -385,14 +408,20 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     const now = latest.current;
     if (size && now?.selected === place.key) now.moveTo(areaView([place.port, ...areaPoints({ harbour, fairway })], size));
   };
-  /** These two are all that uses the internet here, and only from their own buttons: first a look at the size, then the map. */
+  /** These three are all that uses the internet here, and only from their own buttons: first a look at the size, then the map. */
   const lookAt = async (place: Place, withFairway: boolean) => {
     const next = await planPortMap(place.port, withFairway);
     if (next) show(place, next.area);
   };
+  const lookAtPhoto = async (place: Place, withFairway: boolean) => {
+    const next = await planPortPhoto(place.port, place.port.country, withFairway);
+    if (next) show(place, next.area);
+  };
   const download = async (place: Place) => {
     const done = await downloadPlan();
-    if (done) show(place, done.area);
+    if (!done) return;
+    if (photoPlan(done)) setPhotos(true);
+    show(place, done.area);
   };
   const cancel = () => {
     cancelPortMap();
@@ -446,6 +475,13 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const question = maps.question && maps.question.id === chosenId ? maps.question : null;
   const problem = maps.problem && maps.problem.id === chosenId ? maps.problem.kind : null;
   const drawnMap = view !== null && view.radius > DRAWN_FROM && mapped.length > 0;
+  const plannedPhoto = plan && photoPlan(plan);
+  /** The photos in the window. */
+  const sources = new Set(
+    drawnMap && photos && size
+      ? places.flatMap(({ photo, strip }) => (photo && strip.some((point) => distance(view, point) * view.radius < Math.hypot(size.width, size.height) / 2 + PHOTO_KINDS[photo.area.source].reach * view.radius) ? [photo.area.source] : []))
+      : [],
+  );
 
   return (
     <div className="globe-page">
@@ -506,6 +542,16 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
                   {m.fairway}
                 </button>
               )}
+              {chosen?.area && (!chosen.photo || (chosen.area.fairway && !chosen.photo.area.fairway)) && (
+                <button className="btn btn-small" title={m.photoHint(photoSource(chosen.port.country) === "pdok" ? "PDOK" : "EOX")} onClick={() => lookAtPhoto(chosen, chosen.photo !== undefined)}>
+                  {chosen.photo ? m.photoFairway : m.photo}
+                </button>
+              )}
+              {chosen?.photo && (
+                <button className="btn btn-small" onClick={() => setPhotos((on) => !on)}>
+                  {photos ? m.showMap : m.showPhoto}
+                </button>
+              )}
               {chosen?.area?.fairway && (
                 <button className="btn btn-small" onClick={() => size && moveTo(areaView(chosen.strip, size))}>
                   {m.showFairway}
@@ -536,15 +582,23 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
         </div>
 
         {plan && chosen && (
-          <div className="map-plan" role="group" aria-label={m.download}>
+          <div className="map-plan" role="group" aria-label={plannedPhoto ? m.photo : m.download}>
             <span>{m.planArea(Math.round(plan.size))}</span>
             <span>{m.planFile(Math.max(1, Math.round(plan.bytes / 1e6)))}</span>
-            <button className="btn btn-small" onClick={cancel}>
-              {t.actions.cancel}
-            </button>
-            <button className="btn btn-small btn-primary" autoFocus onClick={() => download(chosen)}>
-              {m.planConfirm}
-            </button>
+            {plannedPhoto && chosen.area?.fairway && (
+              <label className="checkbox">
+                <input type="checkbox" checked={plannedPhoto.fairway !== null} onChange={(e) => lookAtPhoto(chosen, e.target.checked)} />
+                {m.fairway}
+              </label>
+            )}
+            <div className="map-plan-buttons">
+              <button className="btn btn-small" onClick={cancel}>
+                {t.actions.cancel}
+              </button>
+              <button className="btn btn-small btn-primary" autoFocus onClick={() => download(chosen)}>
+                {m.planConfirm}
+              </button>
+            </div>
           </div>
         )}
 
@@ -562,45 +616,61 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
 
         {problem && (
           <p className="map-error" role="alert">
-            {problem === "failed" ? m.downloadFailed : m.noFairway}
+            {{ failed: m.downloadFailed, photoFailed: m.photoFailed, noFairway: m.noFairway, noPhoto: m.noPhoto }[problem]}
           </p>
         )}
 
-        {chosen && (
-          <div className="map-card">
-            <header>
-              <strong>{chosen.port.name}</strong>
-              <button className="icon-btn small" aria-label={m.close} onClick={() => setSelected(null)}>
-                ✕
-              </button>
-            </header>
-            <span className="muted">
-              {countryName(chosen.port.country)} · {m.visits(chosen.visits.length)}
-            </span>
-            <ul>
-              {chosen.visits.slice(0, VISITS_SHOWN).map((v, i) => (
-                <li key={i}>
-                  {visitText(v)} <span className="muted">{v.vessel}</span>
-                </li>
-              ))}
-            </ul>
-            {chosen.visits.length > VISITS_SHOWN && <span className="muted">{m.more(chosen.visits.length - VISITS_SHOWN)}</span>}
-          </div>
-        )}
-        <p className="map-credits">
-          {drawnMap ? (
-            <>
-              {m.map}:{" "}
-              {MAP_SOURCE.map(([name, url]) => (
-                <button key={url} onClick={() => void openUrl(url)}>
-                  {name}
+        <div className="map-bottom">
+          {chosen && (
+            <div className="map-card">
+              <header>
+                <strong>{chosen.port.name}</strong>
+                <button className="icon-btn small" aria-label={m.close} onClick={() => setSelected(null)}>
+                  ✕
                 </button>
-              ))}
-            </>
-          ) : (
-            m.credits("NASA Earth Observatory", "Natural Earth")
+              </header>
+              <span className="muted">
+                {countryName(chosen.port.country)} · {m.visits(chosen.visits.length)}
+              </span>
+              <ul>
+                {chosen.visits.slice(0, VISITS_SHOWN).map((v, i) => (
+                  <li key={i}>
+                    {visitText(v)} <span className="muted">{v.vessel}</span>
+                  </li>
+                ))}
+              </ul>
+              {chosen.visits.length > VISITS_SHOWN && <span className="muted">{m.more(chosen.visits.length - VISITS_SHOWN)}</span>}
+            </div>
           )}
-        </p>
+          <p className="map-credits">
+            {drawnMap ? (
+              <>
+                {[...sources].map((source) => (
+                  <span key={source} className="map-credit">
+                    {m.photoCredit}:{" "}
+                    {PHOTO_CREDITS[source].map(([text, url]) =>
+                      url ? (
+                        <button key={text} onClick={() => void openUrl(url)}>
+                          {text}
+                        </button>
+                      ) : (
+                        ` ${text} `
+                      ),
+                    )}
+                  </span>
+                ))}
+                {m.map}:{" "}
+                {MAP_SOURCE.map(([name, url]) => (
+                  <button key={url} onClick={() => void openUrl(url)}>
+                    {name}
+                  </button>
+                ))}
+              </>
+            ) : (
+              m.credits("NASA Earth Observatory", "Natural Earth")
+            )}
+          </p>
+        </div>
       </div>
       {unplaced.length > 0 && <p className="field-hint">{m.notOnGlobe(unplaced.join(", "))}</p>}
     </div>
