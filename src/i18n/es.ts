@@ -222,6 +222,16 @@ export const es: Messages = {
     lockReasonOff: "desactivar el bloqueo con Touch ID",
     dataSection: "Datos",
     dataFolder: "Carpeta de datos",
+    maps: {
+      title: "Mapas detallados de puertos",
+      none: "Aún no se ha descargado ningún mapa.",
+      withFairway: "con la ruta al mar",
+      size: (n: number) => `${n.toLocaleString("es", { maximumFractionDigits: 1 })} MB`,
+      total: (n: number) => `En total, ${n.toLocaleString("es", { maximumFractionDigits: 1 })} MB. Puedes volver a descargar en el globo un mapa eliminado.`,
+      remove: (port: string) => `Eliminar el mapa de ${port}`,
+      confirmTitle: "¿Eliminar el mapa?",
+      confirm: (port: string) => `El mapa detallado de ${port} se eliminará de este ordenador. Tus viajes se conservan.`,
+    },
     error: "Algo salió mal.",
   },
   notifications: {
@@ -407,6 +417,9 @@ export const es: Messages = {
       planArea: (n: number) => `Zona: ${n} km²`,
       planFile: (n: number) => `Archivo: unos ${n} MB`,
       planConfirm: "Descargar",
+      stop: "Detener",
+      goOn: "Seguir buscando",
+      question: (n: number) => `La búsqueda ya ha usado ${n} MB y puede llegar a unos 20 MB.`,
     },
     stats: {
       title: "Estadísticas",

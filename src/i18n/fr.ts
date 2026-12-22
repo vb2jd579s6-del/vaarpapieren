@@ -222,6 +222,16 @@ export const fr: Messages = {
     lockReasonOff: "désactiver le verrouillage avec Touch ID",
     dataSection: "Données",
     dataFolder: "Dossier de stockage",
+    maps: {
+      title: "Cartes détaillées des ports",
+      none: "Aucune carte téléchargée.",
+      withFairway: "avec la voie vers la mer",
+      size: (n: number) => `${n.toLocaleString("fr", { maximumFractionDigits: 1 })} Mo`,
+      total: (n: number) => `${n.toLocaleString("fr", { maximumFractionDigits: 1 })} Mo au total. Vous pouvez télécharger à nouveau une carte supprimée depuis le globe.`,
+      remove: (port: string) => `Supprimer la carte de ${port}`,
+      confirmTitle: "Supprimer la carte ?",
+      confirm: (port: string) => `La carte détaillée de ${port} sera supprimée de cet ordinateur. Vos voyages sont conservés.`,
+    },
     error: "Une erreur s'est produite.",
   },
   notifications: {
@@ -407,6 +417,9 @@ export const fr: Messages = {
       planArea: (n: number) => `Zone : ${n} km²`,
       planFile: (n: number) => `Fichier : environ ${n} Mo`,
       planConfirm: "Télécharger",
+      stop: "Arrêter",
+      goOn: "Continuer",
+      question: (n: number) => `La recherche a déjà utilisé ${n} Mo et peut aller jusqu’à environ 20 Mo.`,
     },
     stats: {
       title: "Statistiques",

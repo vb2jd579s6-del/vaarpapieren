@@ -222,6 +222,16 @@ export const en: Messages = {
     lockReasonOff: "turn off locking with Touch ID",
     dataSection: "Data",
     dataFolder: "Storage folder",
+    maps: {
+      title: "Detailed maps of ports",
+      none: "No maps downloaded yet.",
+      withFairway: "with the way to sea",
+      size: (n: number) => `${n.toLocaleString("en", { maximumFractionDigits: 1 })} MB`,
+      total: (n: number) => `${n.toLocaleString("en", { maximumFractionDigits: 1 })} MB in total. You can download a deleted map again on the globe.`,
+      remove: (port: string) => `Delete the map of ${port}`,
+      confirmTitle: "Delete map?",
+      confirm: (port: string) => `The detailed map of ${port} will be deleted from this computer. Your voyages stay as they are.`,
+    },
     error: "Something went wrong.",
   },
   notifications: {
@@ -407,6 +417,9 @@ export const en: Messages = {
       planArea: (n: number) => `Area: ${n} km²`,
       planFile: (n: number) => `File: about ${n} MB`,
       planConfirm: "Download",
+      stop: "Stop",
+      goOn: "Keep looking",
+      question: (n: number) => `The search has already used ${n} MB and may take up to about 20 MB.`,
     },
     stats: {
       title: "Statistics",

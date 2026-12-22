@@ -401,6 +401,7 @@ pub fn run() {
             port_map::fetch_map_tiles,
             port_map::save_port_map,
             port_map::cancel_port_map,
+            port_map::remove_port_map,
             port_map::read_port_map,
             port_map::list_port_maps
         ])

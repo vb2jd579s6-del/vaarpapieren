@@ -3,6 +3,7 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useEffect, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
+import { PortMapList } from "../components/PortMapList";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { LANGUAGE_NAMES, LANGUAGES, t, type Language } from "../i18n";
 import { TABS_POSITIONS, type TabsPosition } from "../lib/layout";
@@ -405,15 +406,16 @@ export function Settings({ language, onLanguageChange, tabsPosition, onTabsPosit
         </Modal>
       )}
 
-      {dataDir && (
-        <section className="fieldset">
-          <h3 className="section-title">{t.settings.dataSection}</h3>
+      <section className="fieldset">
+        <h3 className="section-title">{t.settings.dataSection}</h3>
+        {dataDir && (
           <div className="field">
             <span className="field-label">{t.settings.dataFolder}</span>
             <code className="path">{dataDir}</code>
           </div>
-        </section>
-      )}
+        )}
+        <PortMapList />
+      </section>
     </div>
   );
 }

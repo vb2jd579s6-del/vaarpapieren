@@ -11,7 +11,7 @@ import { areaPoints, areaView, closeView, DRAWN_FROM, mapId, type MapArea } from
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
 import { drawPortMap, MAP_LAND, MAP_SEA, type Box, type Circle } from "../lib/drawPortMap";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
-import { cancelPortMap, downloadPlan, findPortMaps, onPortMaps, planPortMap, portMaps, readPortMap } from "../lib/portMaps";
+import { answerQuestion, cancelPortMap, downloadPlan, findPortMaps, leavePortMaps, onPortMaps, planPortMap, portMaps, readPortMap, stopPortMap } from "../lib/portMaps";
 import { countryName } from "../lib/ports";
 
 interface Place extends VisitedPort {
@@ -211,7 +211,8 @@ function drawPlan(ctx: CanvasRenderingContext2D, points: LatLon[], view: View) {
     path.moveTo(x + wide, y);
     path.arc(x, y, wide, 0, 2 * Math.PI);
   }
-  ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+  // Not see-through: one even white, also over the lit circle of the port.
+  ctx.fillStyle = "#f4f7f7";
   ctx.fill(path);
 }
 
@@ -271,7 +272,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     () =>
       visited.flatMap((v): Place[] => {
         if (!v.port) return [];
-        const area = maps.saved.get(mapId(v.port));
+        const area = maps.saved.get(mapId(v.port))?.area;
         return [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, area, strip: area ? [v.port, ...areaPoints(area)] : [] }];
       }),
     [visited, maps.saved],
@@ -289,7 +290,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     return () => {
       cancelAnimationFrame(animation.current);
       latest.current = null;
-      cancelPortMap();
+      leavePortMaps();
     };
   }, []);
 
@@ -442,6 +443,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const chosen = places.find((p) => p.key === selected);
   const chosenId = chosen && mapId(chosen.port);
   const busy = chosenId !== undefined ? maps.busy.get(chosenId) : undefined;
+  const question = maps.question && maps.question.id === chosenId ? maps.question : null;
   const problem = maps.problem && maps.problem.id === chosenId ? maps.problem.kind : null;
   const drawnMap = view !== null && view.radius > DRAWN_FROM && mapped.length > 0;
 
@@ -477,9 +479,16 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
 
         <div className="map-buttons">
           {busy !== undefined ? (
-            <button className="btn btn-small" disabled>
-              {busy === null ? m.preparing : m.downloading(Math.floor(busy * 100))}
-            </button>
+            <>
+              <button className="btn btn-small" disabled>
+                {busy === null ? m.preparing : m.downloading(Math.floor(busy * 100))}
+              </button>
+              {!question && (
+                <button className="btn btn-small" onClick={() => stopPortMap(chosenId!)}>
+                  {m.stop}
+                </button>
+              )}
+            </>
           ) : plan ? null : (
             <>
               {!chosen?.area && places.length > 0 && (
@@ -535,6 +544,18 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
             </button>
             <button className="btn btn-small btn-primary" autoFocus onClick={() => download(chosen)}>
               {m.planConfirm}
+            </button>
+          </div>
+        )}
+
+        {question && (
+          <div className="map-plan" role="alertdialog" aria-label={m.preparing}>
+            <span>{m.question(Math.round(question.bytes / 1e6))}</span>
+            <button className="btn btn-small" onClick={() => answerQuestion(false)}>
+              {m.stop}
+            </button>
+            <button className="btn btn-small btn-primary" autoFocus onClick={() => answerQuestion(true)}>
+              {m.goOn}
             </button>
           </div>
         )}

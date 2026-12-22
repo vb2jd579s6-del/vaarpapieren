@@ -222,6 +222,16 @@ export const tl: Messages = {
     lockReasonOff: "i-off ang pag-lock gamit ang Touch ID",
     dataSection: "Data",
     dataFolder: "Folder ng data",
+    maps: {
+      title: "Mga detalyadong mapa ng daungan",
+      none: "Wala pang na-download na mapa.",
+      withFairway: "kasama ang daan patungong dagat",
+      size: (n: number) => `${n.toLocaleString("tl", { maximumFractionDigits: 1 })} MB`,
+      total: (n: number) => `${n.toLocaleString("tl", { maximumFractionDigits: 1 })} MB lahat. Maaari mong i-download muli sa globo ang binurang mapa.`,
+      remove: (port: string) => `Burahin ang mapa ng ${port}`,
+      confirmTitle: "Burahin ang mapa?",
+      confirm: (port: string) => `Buburahin sa computer na ito ang detalyadong mapa ng ${port}. Mananatili ang iyong mga biyahe.`,
+    },
     error: "May nangyaring mali.",
   },
   notifications: {
@@ -407,6 +417,9 @@ export const tl: Messages = {
       planArea: (n: number) => `Lugar: ${n} km²`,
       planFile: (n: number) => `File: humigit-kumulang ${n} MB`,
       planConfirm: "I-download",
+      stop: "Ihinto",
+      goOn: "Ituloy ang paghahanap",
+      question: (n: number) => `Gumamit na ng ${n} MB ang paghahanap at maaaring umabot sa mga 20 MB.`,
     },
     stats: {
       title: "Estadistika",

@@ -222,6 +222,16 @@ export const de: Messages = {
     lockReasonOff: "das Sperren mit Touch ID auszuschalten",
     dataSection: "Daten",
     dataFolder: "Speicherordner",
+    maps: {
+      title: "Detailkarten von Häfen",
+      none: "Noch keine Karten geladen.",
+      withFairway: "mit Fahrwasser zur See",
+      size: (n: number) => `${n.toLocaleString("de", { maximumFractionDigits: 1 })} MB`,
+      total: (n: number) => `Zusammen ${n.toLocaleString("de", { maximumFractionDigits: 1 })} MB. Eine gelöschte Karte kannst du auf dem Globus erneut laden.`,
+      remove: (port: string) => `Karte von ${port} löschen`,
+      confirmTitle: "Karte löschen?",
+      confirm: (port: string) => `Die Detailkarte von ${port} wird von diesem Computer gelöscht. Deine Reisen bleiben erhalten.`,
+    },
     error: "Etwas ist schiefgelaufen.",
   },
   notifications: {
@@ -407,6 +417,9 @@ export const de: Messages = {
       planArea: (n: number) => `Gebiet: ${n} km²`,
       planFile: (n: number) => `Datei: etwa ${n} MB`,
       planConfirm: "Herunterladen",
+      stop: "Stoppen",
+      goOn: "Weitersuchen",
+      question: (n: number) => `Die Suche hat schon ${n} MB verbraucht und kann bis etwa 20 MB brauchen.`,
     },
     stats: {
       title: "Statistik",
