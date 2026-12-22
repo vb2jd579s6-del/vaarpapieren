@@ -84,13 +84,22 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
 - [ ] Uitbrengen, als de gebruiker daarom vraagt.
 
 ## 1.6 — haven van dichtbij
-- Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:
-      Nederland: PDOK-luchtfoto, 5 tot 8 cm (CC BY 4.0). Elders: Sentinel-2, 10 m per pixel, als
-      losse opnames (vrij, "Contains modified Copernicus Sentinel data [jaar]") of als wolkenvrije
-      EOxCloudless 2016 (CC BY 4.0; latere jaren niet, die zijn niet-commercieel). Getekende kaart:
-      OpenFreeMap / OpenStreetMap, bewaren mag tot 3000 tegels en 50 MB per keer, met eigen
-      User-Agent en bronvermelding; wie het inbouwt moet 18 zijn. Niet: Esri en Google.
-- [ ] Definitieve keuze van de bronnen, ook kwaliteit en privacy (de bron ziet welke haven).
+- [x] Definitieve keuze van de bronnen, door de gebruiker goedgekeurd op 22 december 2026. Alle drie
+      zonder kosten of sleutel:
+      - **Getekende kaart:** OpenFreeMap (gegevens van OpenStreetMap). Bewaren mag tot 3000 tegels en
+        50 MB per keer, met hooguit 4 aanvragen tegelijk en een eigen User-Agent. Vermelding:
+        "OpenFreeMap © OpenMapTiles Data from OpenStreetMap". Wie het inbouwt moet 18 zijn; dat geldt
+        niet voor gebruikers. OpenFreeMap logt normaal geen IP-adres en geen opgevraagde haven; bij
+        een fout kan dat wel, hooguit 7 dagen.
+      - **Foto in Nederland:** PDOK-luchtfoto, 5 tot 8 cm (CC BY 4.0). Over de grens leeg. PDOK
+        bewaart IP-adres en aanvraag. De precieze bronvermelding nog uitzoeken voor de foto's erin komen.
+      - **Foto elders:** EOxCloudless 2016, 10 m per pixel (CC BY 4.0; latere jaren niet, die zijn
+        niet-commercieel). Vermelding: "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH
+        (Contains modified Copernicus Sentinel data 2016 & 2017)". Van dichtbij wazig.
+      - Niet: Esri, Google en tile.openstreetmap.org (daar is bewaren verboden).
+- **Voorwaarde van de gebruiker:** de app haalt nooit vanzelf iets op, ook niet als je op een haven
+  klikt. Alleen de knop rechtsboven op de wereldbol downloadt de detailkaart. Daarna staat die op de
+  computer en werkt hij zonder internet.
 - [ ] Getekende kaart waar het satellietbeeld te grof wordt of ontbreekt.
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
