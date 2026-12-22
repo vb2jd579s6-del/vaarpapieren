@@ -4,7 +4,7 @@ import { t } from "../i18n";
 
 const SPLASH_MS = 2000;
 
-/** Start screen: only the Tharsis shield, then on to the app after 2 s or a click. */
+/** Start screen: only the shield, then on to the app after 2 s or a click. */
 export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const timer = window.setTimeout(onDone, SPLASH_MS);
