@@ -1,25 +1,28 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { t } from "../i18n";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { language, t } from "../i18n";
 import { formatDate } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import {
-  between, circleRing, CONTINENT_RADIUS, dragBy, fitView, fromMercator, limitView, MAX_RADIUS, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
+  between, circleRing, CONTINENT_RADIUS, dragBy, fitView, fromMercator, limitView, maxRadius, moveBy, project, sightOf, tilesAround, toVector, traceRing, traceShapes, turned, turnTo,
   wholeRadius, zoomAt, type LatLon, type Shape, type Size, type Turn, type View,
 } from "../lib/domain/globe";
+import { closeView, DRAWN_FROM, MAP_REACH, mapId } from "../lib/domain/portMap";
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
+import { drawPortMap, MAP_LAND, MAP_SEA, type Box } from "../lib/drawPortMap";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
+import { downloadPortMap, findPortMaps, onPortMaps, portMaps, readPortMap } from "../lib/portMaps";
 import { countryName } from "../lib/ports";
 
 interface Place extends VisitedPort {
   port: Port;
   key: string;
+  /** Its drawn map is on this computer. */
+  mapped: boolean;
 }
 
 const SEA = "#0c2a2f";
 const LAND = "#4a5759";
-/** Under the satellite image, as on a road map: seen when an image is missing, so a port always lights up. */
-const DRAWN_SEA = "#a5cfe8";
-const DRAWN_LAND = "#f1efe6";
 const RING = "#8fd8d2";
 const RING_SELECTED = "#ee8bd6";
 
@@ -31,6 +34,9 @@ const KEY_STEP = 12;
 
 /** The lit circle around a port, as an angle on the globe; it grows with the zoom, from a coin to a coast. */
 const reachOf = (radius: number) => Math.min(90, 14 + radius / 19) / radius;
+
+/** A port with a map lights up as far as the map goes, once that is larger. */
+const litReach = (place: Place, radius: number) => (place.mapped ? Math.max(MAP_REACH, reachOf(radius)) : reachOf(radius));
 
 /** The land or lakes in view as one path, with the globe's middle at 0, 0. */
 function pathOf(shapes: Shape[], view: View, size: Size): Path2D {
@@ -112,16 +118,17 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
 
   const reach = reachOf(radius);
   const turn = turnTo(view);
-  const lit = places.filter(({ port }) => {
-    const at = project(view, port);
-    const r = reach * radius;
-    return at.front > -Math.sin(reach) && Math.abs(at.x) < size.width / 2 + r && Math.abs(at.y) < size.height / 2 + r;
+  const lit = places.filter((place) => {
+    const at = project(view, place.port);
+    const around = litReach(place, radius);
+    const r = around * radius;
+    return at.front > -Math.sin(around) && Math.abs(at.x) < size.width / 2 + r && Math.abs(at.y) < size.height / 2 + r;
   });
   if (lit.length === 0) return;
 
   const circles = lit.map((p) => {
     const path = new Path2D();
-    traceRing(path, circleRing(p.port, reach), turn, radius);
+    traceRing(path, circleRing(p.port, litReach(p, radius), radius > DRAWN_FROM ? 360 : 60), turn, radius);
     path.closePath();
     return { key: p.key, path };
   });
@@ -136,6 +143,21 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
   for (const c of circles) light.addPath(c.path);
   ctx.clip(light);
 
+  // Closer by, the satellite image is only a blur: the downloaded map, or else just the coast.
+  if (radius > DRAWN_FROM) {
+    paint(MAP_SEA, MAP_LAND);
+    const names = lit.map(({ port }): Box => ({ ...project(view, port), w: 90, h: 64 }));
+    lit.forEach((place, i) => {
+      if (!place.mapped || !readPortMap(mapId(place.port), onReady)) return;
+      ctx.save();
+      ctx.clip(circles[i].path);
+      drawPortMap(ctx, place.port, view, size, litReach(place, radius), language, names);
+      ctx.restore();
+    });
+    ctx.restore();
+    return;
+  }
+
   const sharp = 2 * Math.PI * radius * dpr > TILE_SIZE * 2 ** TILE_ZOOMS[0];
   const layers = (sharp ? TILE_ZOOMS : TILE_ZOOMS.slice(0, 1)).map((zoom) => {
     const tiles = new Map<string, { x: number; y: number; near: LatLon[] }>();
@@ -148,9 +170,10 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
     }
     return { zoom, tiles: [...tiles.values()].map((tile) => ({ ...tile, image: satelliteTile(zoom, tile.x, tile.y, onReady) })) };
   });
-  // Only what is seen: the drawn map and the coarse image are for where a sharper one is missing.
+  // Only what is seen: the coast on the land map and the coarse image are for where a sharper one is
+  // missing, so a port always lights up.
   const first = layers.map((layer) => layer.tiles.every((tile) => tile.image)).lastIndexOf(true);
-  if (first < 0) paint(DRAWN_SEA, DRAWN_LAND);
+  if (first < 0) paint(MAP_SEA, MAP_LAND);
   for (const { zoom, tiles } of layers.slice(Math.max(0, first))) {
     for (const tile of tiles) if (tile.image) drawTile(ctx, tile.image, zoom, tile, tile.near, reach, turn, radius);
   }
@@ -182,6 +205,13 @@ function visitText({ arrived, left }: PortVisit): string {
   return arrived ? `${t.voyages.arrival} ${formatDate(arrived)}` : `${t.voyages.departure} ${formatDate(left)}`;
 }
 
+/** The source, as its terms ask for: with links, and in these words. */
+const MAP_SOURCE = [
+  ["OpenFreeMap", "https://openfreemap.org"],
+  ["© OpenMapTiles", "https://www.openmaptiles.org/"],
+  ["Data from OpenStreetMap", "https://www.openstreetmap.org/copyright"],
+] as const;
+
 /** A globe in grey to turn around, lit up around every port the user has been to. */
 export function Globe({ visited }: { visited: VisitedPort[] }) {
   const m = t.voyages.globe;
@@ -196,15 +226,23 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const animation = useRef(0);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
+  const maps = useSyncExternalStore(onPortMaps, portMaps);
   const places = useMemo(
-    () => visited.flatMap((v): Place[] => (v.port ? [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}` }] : [])),
-    [visited],
+    () => visited.flatMap((v): Place[] => (v.port ? [{ ...v, port: v.port, key: `${v.port.id} ${v.port.name}`, mapped: maps.saved.has(mapId(v.port)) }] : [])),
+    [visited, maps.saved],
   );
+  const mapped = useMemo(() => places.filter((p) => p.mapped).map((p) => p.port), [places]);
+  /** For after a download, when the user may have chosen another port or have left. */
+  const latest = useRef<{ selected: string | null; moveTo: (view: View) => void } | null>(null);
   const unplaced = visited.filter((v) => !v.port).map((v) => v.ref.name);
 
   useEffect(() => {
     loadLand().then(setLand, (err) => console.error("Could not read the coastlines", err));
-    return () => cancelAnimationFrame(animation.current);
+    findPortMaps().catch((err) => console.error("Could not list the maps", err));
+    return () => {
+      cancelAnimationFrame(animation.current);
+      latest.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -216,8 +254,8 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
 
   // Opens on all visited ports together; after that a resize keeps the view.
   useEffect(() => {
-    if (size) setView((v) => (v ? limitView(v, size) : fitView(places.map((p) => p.port), size)));
-  }, [size, places]);
+    if (size) setView((v) => (v ? limitView(v, size, mapped) : fitView(places.map((p) => p.port), size)));
+  }, [size, places, mapped]);
 
   const redraw = useCallback(() => setReady((n) => n + 1), []);
   useEffect(() => {
@@ -233,8 +271,8 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const zoomBy = useCallback((factor: number, dx: number, dy: number) => {
     cancelAnimationFrame(animation.current);
     const el = frame.current!;
-    setView((v) => v && zoomAt(v, factor, dx, dy, { width: el.clientWidth, height: el.clientHeight }));
-  }, []);
+    setView((v) => v && zoomAt(v, factor, dx, dy, { width: el.clientWidth, height: el.clientHeight }, mapped));
+  }, [mapped]);
 
   // Not through React, which cannot stop the page from scrolling along.
   useEffect(() => {
@@ -273,7 +311,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
   const moveTo = (target: View) => {
     cancelAnimationFrame(animation.current);
     if (!view || !size) return;
-    const goal = limitView(target, size);
+    const goal = limitView(target, size, mapped);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setView(goal);
     const begin = performance.now();
     const step = (now: number) => {
@@ -289,6 +327,17 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     if (view) moveTo({ lat: place.port.lat, lon: place.port.lon, radius: view.radius < CONTINENT_RADIUS * 0.7 ? CONTINENT_RADIUS : view.radius });
   };
 
+  useEffect(() => {
+    latest.current = { selected, moveTo };
+  });
+
+  /** The only thing that uses the internet here, and only from its own button. */
+  const download = async (place: Place) => {
+    const done = await downloadPortMap(place.port);
+    const now = latest.current;
+    if (done && size && now?.selected === place.key) now.moveTo(closeView(place.port, size));
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, .map-card")) return;
     cancelAnimationFrame(animation.current);
@@ -300,7 +349,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     if (!from || !size) return;
     const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
     drag.current = { x: e.clientX, y: e.clientY };
-    setView((v) => v && dragBy(v, dx, dy, size));
+    setView((v) => v && dragBy(v, dx, dy, size, mapped));
   };
   const onPointerEnd = () => {
     drag.current = null;
@@ -317,7 +366,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
       setView((v) => {
         if (!v) return v;
         const step = (KEY_STEP * wholeRadius(size)) / v.radius;
-        return limitView({ ...v, lon: v.lon + east * step, lat: v.lat + north * step }, size);
+        return moveBy(v, north * step, east * step, size, mapped);
       });
     }
     e.preventDefault();
@@ -331,12 +380,15 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
       : [];
   const names = placeNames(markers, selected);
   const chosen = places.find((p) => p.key === selected);
+  const chosenId = chosen && mapId(chosen.port);
+  const busy = chosenId !== undefined ? maps.busy.get(chosenId) : undefined;
+  const drawnMap = view !== null && view.radius > DRAWN_FROM && mapped.length > 0;
 
   return (
     <div className="globe-page">
       <div
         ref={frame}
-        className="globe"
+        className={`globe${drawnMap ? " drawn" : ""}`}
         role="group"
         tabIndex={0}
         aria-label={m.label}
@@ -363,7 +415,18 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
         ))}
 
         <div className="map-buttons">
-          <button className="icon-btn" aria-label={m.zoomIn} title={m.zoomIn} disabled={view !== null && view.radius >= MAX_RADIUS} onClick={() => zoomBy(ZOOM_STEP, 0, 0)}>
+          {chosen?.mapped ? (
+            <button className="btn btn-small" onClick={() => size && moveTo(closeView(chosen.port, size))}>
+              {m.closeUp}
+            </button>
+          ) : (
+            places.length > 0 && (
+              <button className="btn btn-small" disabled={!chosen || busy !== undefined} title={chosen ? m.downloadHint : m.chooseFirst} onClick={() => chosen && download(chosen)}>
+                {busy === undefined ? m.download : m.downloading(Math.floor(busy * 100))}
+              </button>
+            )
+          )}
+          <button className="icon-btn" aria-label={m.zoomIn} title={m.zoomIn} disabled={view !== null && size !== null && view.radius >= maxRadius(view, size, mapped)} onClick={() => zoomBy(ZOOM_STEP, 0, 0)}>
             +
           </button>
           <button
@@ -384,6 +447,12 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
             </button>
           )}
         </div>
+
+        {chosenId !== undefined && maps.failed === chosenId && (
+          <p className="map-error" role="alert">
+            {m.downloadFailed}
+          </p>
+        )}
 
         {chosen && (
           <div className="map-card">
@@ -406,7 +475,20 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
             {chosen.visits.length > VISITS_SHOWN && <span className="muted">{m.more(chosen.visits.length - VISITS_SHOWN)}</span>}
           </div>
         )}
-        <p className="map-credits">{m.credits("NASA Earth Observatory", "Natural Earth")}</p>
+        <p className="map-credits">
+          {drawnMap ? (
+            <>
+              {m.map}:{" "}
+              {MAP_SOURCE.map(([name, url]) => (
+                <button key={url} onClick={() => void openUrl(url)}>
+                  {name}
+                </button>
+              ))}
+            </>
+          ) : (
+            m.credits("NASA Earth Observatory", "Natural Earth")
+          )}
+        </p>
       </div>
       {unplaced.length > 0 && <p className="field-hint">{m.notOnGlobe(unplaced.join(", "))}</p>}
     </div>

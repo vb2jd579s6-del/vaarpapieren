@@ -392,6 +392,13 @@ export const de: Messages = {
       more: (n: number) => `und ${n} weitere`,
       notOnGlobe: (ports: string) => `Nicht auf dem Globus, da nicht in der Hafenliste: ${ports}.`,
       credits: (satellite: string, map: string) => `Satellitenbild: ${satellite} · Karte: ${map}`,
+      map: "Karte",
+      download: "Detailkarte laden",
+      downloading: (percent: number) => `Wird geladen: ${percent} %`,
+      downloadHint: "Lädt die Detailkarte dieses Hafens von OpenFreeMap. Danach funktioniert sie ohne Internet.",
+      chooseFirst: "Klicke zuerst auf einen Hafen",
+      downloadFailed: "Die Detailkarte wurde nicht geladen. Prüfe deine Internetverbindung und versuche es erneut.",
+      closeUp: "Aus der Nähe ansehen",
     },
     stats: {
       title: "Statistik",
