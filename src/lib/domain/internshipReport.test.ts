@@ -12,7 +12,7 @@ const ports = [port(1, "Hamburg", "DE"), port(2, "Bergen", "NO"), port(3, "Antwe
 const numberOf = (name: string) => ports.find((p) => p.name === name)?.id ?? null;
 const voyage = (id: number, vessel_id: number, from: string, to: string, departure: string, arrival: string | null, miles: number | null): Voyage => ({
   id, vessel_id, vessel_name: `MV ${vessel_id}`, from_port: from, from_port_id: numberOf(from), to_port: to, to_port_id: numberOf(to),
-  departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: miles, cargo: null, notes: null, created_at: "", updated_at: "",
+  departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: miles, cargo: null, notes: null, route: null, created_at: "", updated_at: "",
 });
 
 describe("internshipReport", () => {
@@ -50,6 +50,20 @@ describe("internshipReport", () => {
     expect(r).toMatchObject({ days: 28, missing: 0, from: "2026-02-01", to: "2026-02-28", miles: 1000, partly: 2, daysAtSea: 5, daysInPort: 22 });
     expect(r.voyages.map((v) => v.id)).toEqual([2, 3]);
     expect(r.voyages[0].departure_date).toBe("2026-01-28");
+  });
+
+  it("never counts the estimated length of a route", () => {
+    const route = JSON.stringify({ points: [[53.5, 10], [60.4, 5.3]], via: [], nm: 795 });
+    const report = (route: string | null) =>
+      internshipReport(
+        [service(1, 1, "2026-03-01", "2026-03-20")],
+        [voyage(1, 1, "Hamburg", "Bergen", "2026-03-03", "2026-03-06", null), voyage(2, 1, "Bergen", "Hamburg", "2026-03-10", "2026-03-13", 420)].map((v) => ({ ...v, route })),
+        ports, 100, null, "2026-06-01",
+      )!;
+    const r = report(route);
+    expect(r).toMatchObject({ miles: 420, withoutMiles: 1 });
+    expect(r.voyages.map((v) => v.distance_nm)).toEqual([null, 420]);
+    expect({ ...r, voyages: [] }).toEqual({ ...report(null), voyages: [] });
   });
 
   it("goes up to today while still aboard and under way", () => {

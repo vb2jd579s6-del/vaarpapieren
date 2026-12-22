@@ -7,7 +7,7 @@ const port = (id: number, name: string): Port => ({ id, name, otherNames: [], co
 let nextId = 1;
 const voyage = (from: [string, number | null], departure: string, to: [string, number | null], arrival: string | null, vessel = 1): Voyage => ({
   id: nextId++, vessel_id: vessel, vessel_name: `Ship ${vessel}`, from_port: from[0], from_port_id: from[1], to_port: to[0], to_port_id: to[1],
-  departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: null, cargo: null, notes: null, created_at: "", updated_at: "",
+  departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: null, cargo: null, notes: null, route: null, created_at: "", updated_at: "",
 });
 
 describe("visited ports", () => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EstimatedMiles } from "../components/EstimatedMiles";
 import { Globe } from "../components/Globe";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { VoyageDialog } from "../components/VoyageDialog";
@@ -13,11 +14,11 @@ import { listVessels } from "../lib/db/vessels";
 import { deleteVoyage, listVoyages } from "../lib/db/voyages";
 import type { Berth } from "../lib/domain/berths";
 import { formatDate, todayIso } from "../lib/domain/dates";
-import type { Port } from "../lib/domain/ports";
+import { findPort, type Port } from "../lib/domain/ports";
 import type { SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
-import { isStay, missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
-import { visitedPorts } from "../lib/domain/visitedPorts";
+import { isStay, missingVoyages, portStays, samePort, stayLength, toPort, type PortStay, type Voyage } from "../lib/domain/voyages";
+import { visitedPorts, type VisitedPort } from "../lib/domain/visitedPorts";
 import { voyageStats } from "../lib/domain/voyageStats";
 import { loadPorts } from "../lib/ports";
 
@@ -32,6 +33,16 @@ function timeline(voyages: Voyage[], stays: PortStay[]): Entry[] {
   // On one day: the arrival in port comes after the voyage that ended there, unless times say otherwise.
   const end = (e: Entry) => (e.stay ? e.stay.to : e.voyage.arrival_date) ?? "9999";
   return entries.sort((a, b) => b.start.slice(0, 10).localeCompare(a.start.slice(0, 10)) || end(b).localeCompare(end(a)) || b.start.localeCompare(a.start));
+}
+
+/** Also with the ports a vessel is on its way to for the first time: a line on the globe can end there. */
+function lineEnds(visited: VisitedPort[], voyages: Voyage[], ports: Port[], today: string): VisitedPort[] {
+  const ends = [...visited];
+  for (const v of voyages) {
+    const ref = toPort(v);
+    if (v.departure_date <= today && !ends.some((e) => samePort(e.ref, ref))) ends.push({ ref, port: findPort(ports, ref.id, ref.name), visits: [] });
+  }
+  return ends;
 }
 
 const when = (date: string | null, time: string | null) => [formatDate(date), time].filter(Boolean).join(" ");
@@ -67,13 +78,14 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
       entries: timeline(data.voyages, stays),
       missing: missingVoyages(data.voyages, data.services),
       visited,
+      ends: lineEnds(visited, data.voyages, data.ports, today),
       stats: voyageStats(data.voyages, stays, visited, today),
     };
   }, [data, today]);
 
   if (!data || !found) return error ? <div className="notice notice-error">{t.common.error(error)}</div> : null;
   const { voyages, services, vessels } = data;
-  const { entries, missing, visited, stats } = found;
+  const { entries, missing, visited, ends, stats } = found;
   const current = services.find((s) => s.sign_on <= today && s.sign_off === null) ?? services[0];
   const v = t.voyages;
   const actions = (voyage: Voyage) => (
@@ -129,7 +141,7 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
       ) : voyages.length === 0 ? (
         <p className="muted">{v.empty}</p>
       ) : view === "globe" ? (
-        <Globe visited={visited} berths={data.berths} vessels={vessels} onChange={reload} />
+        <Globe visited={visited} ends={ends} voyages={voyages} berths={data.berths} vessels={vessels} onChange={reload} />
       ) : view === "stats" ? (
         <VoyageStats stats={stats} />
       ) : (
@@ -177,14 +189,10 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
                   <strong className="voyage-route">
                     {voyage.from_port} <span aria-label={v.to.toLowerCase()}>→</span> {voyage.to_port}
                   </strong>
-                  <span className="muted">
-                    {[
-                      voyage.vessel_name,
-                      voyage.distance_nm !== null && v.miles(new Intl.NumberFormat(language).format(voyage.distance_nm)),
-                      voyage.cargo,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                  <span className="muted voyage-facts">
+                    <span>{voyage.vessel_name}</span>
+                    {voyage.distance_nm !== null ? <span>{v.miles(new Intl.NumberFormat(language).format(voyage.distance_nm))}</span> : <EstimatedMiles voyage={voyage} ports={data.ports} />}
+                    {voyage.cargo && <span>{voyage.cargo}</span>}
                   </span>
                   {voyage.notes && <p className="notes">{voyage.notes}</p>}
                   {arrivedElsewhere && <span className="expiry-warning">{v.missing(arrivedElsewhere, voyage.from_port)}</span>}

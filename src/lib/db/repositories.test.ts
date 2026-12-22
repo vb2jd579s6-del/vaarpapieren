@@ -9,7 +9,7 @@ import type { Db } from "./types";
 import { createVersion, listVersions, type NewVersion } from "./versions";
 import { addBerth, deleteBerth, listBerths, updateBerth } from "./berths";
 import { addVessel, deleteVessel, listVessels, updateVessel } from "./vessels";
-import { addVoyage, deleteVoyage, listVoyages, updateVoyage } from "./voyages";
+import { addVoyage, deleteVoyage, listVoyages, setVoyageRoute, updateVoyage } from "./voyages";
 import { parseExport, replaceWithImport } from "../transfer";
 
 const version = (class_id: number, issue_date: string, expiry_date: string | null = null): NewVersion => ({
@@ -138,7 +138,7 @@ describe("voyages", () => {
     const vessel = await addVessel(db, { name: "MV Example", vessel_type: null, imo_number: null, length_m: null, breadth_m: null });
     const base = {
       vessel_id: vessel, from_port: "Rotterdam", from_port_id: 31140, to_port: "Hamburg", to_port_id: null, departure_date: "2026-11-01", departure_time: null,
-      arrival_date: null, arrival_time: null, distance_nm: null, cargo: null, notes: null,
+      arrival_date: null, arrival_time: null, distance_nm: null, cargo: null, notes: null, route: null,
     };
     const a = await addVoyage(db, base);
     await addVoyage(db, { ...base, departure_date: "2026-11-05" });
@@ -149,6 +149,47 @@ describe("voyages", () => {
     await expect(deleteVessel(db, vessel)).rejects.toThrow();
     await deleteVoyage(db, a);
     expect(await listVoyages(db)).toHaveLength(1);
+  });
+
+  it("keeps the route, and sets it for several voyages without touching the rest", async () => {
+    const db = createTestDb();
+    const vessel = await addVessel(db, { name: "MV Example", vessel_type: null, imo_number: null, length_m: null, breadth_m: null });
+    const [route, other] = ['{"points":[[51.9,4.4],[53.5,9.9]],"via":[],"nm":300}', '{"points":[[51.9,4.4],[54,8],[53.5,9.9]],"via":[],"nm":310}'];
+    const base = {
+      vessel_id: vessel, from_port: "Rotterdam", from_port_id: 31140, to_port: "Hamburg", to_port_id: null, departure_date: "2026-11-01", departure_time: null,
+      arrival_date: null, arrival_time: null, distance_nm: null, cargo: "Containers", notes: "n", route,
+    };
+    const a = await addVoyage(db, base);
+    const b = await addVoyage(db, { ...base, route: null });
+    const c = await addVoyage(db, { ...base, route: null });
+    const routes = async () => (await listVoyages(db)).sort((x, y) => x.id - y.id).map((v) => v.route);
+    expect(await routes()).toEqual([route, null, null]);
+    await updateVoyage(db, a, { ...base, route: other });
+    expect(await routes()).toEqual([other, null, null]);
+
+    await db.execute("UPDATE voyage SET updated_at = 'before'");
+    const before = await listVoyages(db);
+    await setVoyageRoute(db, [], route);
+    expect(await listVoyages(db)).toEqual(before);
+    await setVoyageRoute(db, [a, b], route);
+    const after = await listVoyages(db);
+    const changed = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
+    expect(after).toEqual(before.map((v) => (v.id === c ? v : { ...v, route, updated_at: changed })));
+    await setVoyageRoute(db, [a], null);
+    expect(await routes()).toEqual([null, route, null]);
+  });
+});
+
+describe("migration 0008 (voyage route)", () => {
+  it("keeps every voyage as it was, without a route", async () => {
+    const db = createTestDb(7);
+    await db.execute("INSERT INTO vessel (id, name) VALUES (1, 'MV Example')");
+    await db.execute(`INSERT INTO voyage (id, vessel_id, from_port, from_port_id, to_port, departure_date, arrival_date, distance_nm, notes) VALUES
+      (3, 1, 'Rotterdam', 31140, 'Hamburg', '2026-11-01', '2026-11-02', 305.5, 'n'), (4, 1, 'Hamburg', NULL, 'Rotterdam', '2026-11-04', NULL, NULL, NULL)`);
+    const before = await listVoyages(db);
+    db.migrateRest();
+    expect(before).toHaveLength(2);
+    expect(await listVoyages(db)).toEqual(before.map((v) => ({ ...v, route: null })));
   });
 });
 

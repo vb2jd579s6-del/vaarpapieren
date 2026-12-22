@@ -11,6 +11,7 @@ import { MAX_BREADTH, MAX_LENGTH, type Berth } from "./domain/berths";
 import { VESSEL_TYPES, type SeaService } from "./domain/seaTime";
 import { CATEGORIES, type DocumentClass, type DocumentFile } from "./domain/types";
 import { findVessel, type Vessel } from "./domain/vessels";
+import { parseRoute } from "./domain/voyageRoute";
 
 /**
  * Everything needed to move the documents and settings to another computer, Mac or Windows:
@@ -51,8 +52,8 @@ export interface ExportedVersion {
 
 export const FORMAT = "vaarpapieren-export";
 /** 2: adds seaService. 3: adds its internship fields. 4: adds vessels. 5: adds voyages.
- * 6: adds berths and the size of vessels. Older files stay importable. */
-export const FORMAT_VERSION = 6;
+ * 6: adds berths and the size of vessels. 7: adds the route of voyages. Older files stay importable. */
+export const FORMAT_VERSION = 7;
 export const EXPORT_EXTENSION = "vaarpapieren";
 
 /** Settings that move along; activation stays with the computer. */
@@ -66,6 +67,7 @@ const TRANSFERRED_SETTINGS: string[] = [
   SETTING_KEYS.careerRole,
   SETTING_KEYS.internshipGoal,
   SETTING_KEYS.internshipPeriod,
+  SETTING_KEYS.globeRoutes,
 ];
 
 export async function buildExport(db: Db, appVersion: string, now = new Date()): Promise<ExportManifest> {
@@ -226,6 +228,7 @@ export function parseExport(text: string): ExportManifest {
   const isPortId = (v: unknown) => v === null || isInt(v);
   const isTimeOrNull = (v: unknown) => v === null || (isStr(v) && /^\d{2}:\d{2}$/.test(v));
   for (const v of d.voyages as unknown[]) {
+    if (isObject(v) && (d.formatVersion as number) < 7) v.route = null;
     const ok =
       isObject(v) &&
       isInt(v.id) &&
@@ -242,7 +245,8 @@ export function parseExport(text: string): ExportManifest {
       isTimeOrNull(v.arrival_time) &&
       (v.distance_nm === null || typeof v.distance_nm === "number") &&
       isStrOrNull(v.cargo) &&
-      isStrOrNull(v.notes);
+      isStrOrNull(v.notes) &&
+      (v.route === null || (isStr(v.route) && parseRoute(v.route) !== null));
     if (!ok) fail("invalid voyage");
   }
   if (!withBerths) d.berths = [];

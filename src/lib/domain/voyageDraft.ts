@@ -29,7 +29,7 @@ export function draftFrom(p: VoyageProposal, services: SeaService[], fallbackVes
       vessel_id: p.vesselId ?? aboard?.vessel_id ?? fallbackVesselId,
       from_port: p.from.name, from_port_id: p.from.id, to_port: to.name, to_port_id: to.id,
       departure_date: p.departure ?? "", departure_time: p.departureTime, arrival_date: p.arrival, arrival_time: p.arrivalTime,
-      distance_nm: stay ? 0 : p.distance, cargo: null, notes: p.notes || null,
+      distance_nm: stay ? 0 : p.distance, cargo: null, notes: p.notes || null, route: null,
     },
     missing,
     doubts: day !== null && p.vesselId === null && !aboard ? [...p.doubts, "aboard"] : p.doubts,

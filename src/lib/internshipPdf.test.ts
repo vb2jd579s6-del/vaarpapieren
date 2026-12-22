@@ -19,14 +19,14 @@ const service: SeaService = {
 };
 const voyage = (id: number, extra: Partial<Voyage> = {}): Voyage => ({
   id, vessel_id: 1, vessel_name: "MV Voorbeeld van de Noordzee", from_port: "Gdańsk", from_port_id: null, to_port: "Nieuwegein-Vreeswijk aan de Lek", to_port_id: null,
-  departure_date: "2026-03-01", departure_time: null, arrival_date: "2026-03-04", arrival_time: null, distance_nm: 1234.5, cargo: "Staal", notes: null, created_at: "", updated_at: "", ...extra,
+  departure_date: "2026-03-01", departure_time: null, arrival_date: "2026-03-04", arrival_time: null, distance_nm: 1234.5, cargo: "Staal", notes: null, route: null, created_at: "", updated_at: "", ...extra,
 });
 const report = (voyages: Voyage[]): InternshipReport => ({
   goal: 150, days: 63, missing: 87, from: "2026-02-01", to: "2026-07-31", services: [{ service, days: 63 }], voyages,
   partly: 1, miles: 12345, withoutMiles: 2, ports: 12, countries: 5, withoutCountry: 1, daysAtSea: 40, daysInPort: 22,
 });
 const notes = "Eerste wacht op de brug gelopen. ".repeat(12).trim();
-const some = [voyage(1, { notes }), voyage(2, { to_port: "Gdańsk", distance_nm: 0, cargo: null, notes: "Droogdok" }), voyage(3, { arrival_date: null, distance_nm: null })];
+const some = [voyage(1, { notes }), voyage(2, { to_port: "Gdańsk", distance_nm: 0, cargo: null, notes: "Droogdok", route: null }), voyage(3, { arrival_date: null, distance_nm: null })];
 const pages = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getPageCount();
 
 describe("internship report PDF", () => {
