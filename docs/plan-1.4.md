@@ -159,6 +159,25 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       "Verhalen" maakt een volgende ligplaats binnen hetzelfde bezoek; die krijgen nummers en een
       stippellijn. Een ligplaats hoort bij schip, haven en datum. Verschuift een reis later, dan gaat hij
       mee met het dichtstbijzijnde bezoek. Rekenwerk: `berths.ts`; tekenen: `Ships.tsx`.
+- [x] Op verzoek (22 december 2026): op de wereldbol een lijn per reis, over het water, langs de route
+      die je zelf aangeeft. Met pijltjes op 35% en 70% in de vaarrichting en een knop die de lijnen
+      aan- en uitzet. Op de detailkaart staan geen lijnen.
+      - **Kiezen:** in het reisvenster en op de wereldbol (klik op een lijn), op een kaartje met hooguit
+        vijf voorstellen. Klopt er geen, dan klik je een punt aan waar je langs voer. Dezelfde reis nog
+        eens: je vorige keuze staat al ingevuld. Na een keuze op de bol vraagt de app of die ook geldt
+        voor de andere reizen tussen die havens zonder route.
+      - **Nog niet gekozen:** twee stippellijnen als er een tweede weg is die hooguit 10% langer is, en
+        anders de kortste als gewone lijn.
+      - **Vaker gevaren:** één lijn, dikker per reis. Heen en terug liggen naast elkaar.
+      - **Onderweg:** een lichtere lijn, met een scheepje dat van de vertrekhaven naar de geschatte
+        positie vaart: tijd sinds vertrek keer de snelheid op eerdere reizen van dat schip, of 10 knopen.
+      - **Afstand:** een schatting met ± tot je zelf een afstand invult; die telt nergens mee.
+      - De route staat als JSON bij de reis (migratie 8, `voyageRoute.ts`) en gaat mee in de export
+        (formaat 7). Een oudere versie van de app kan zo'n export niet lezen.
+      - De app rekent alles zelf uit, zonder internet: `seaRoute.ts` in een worker, op cellen van
+        ongeveer 6 km (Noordzee) uit de kustlijn van de wereldbol. Kort Europees tot 0,2 seconde, de
+        halve wereld een paar seconden. Kanalen en rivieren staan met de hand in `waterways.ts`; de
+        noordelijke ijsroutes zijn dicht. Niet om op te varen.
 - [x] Stageoverzicht als PDF, onder Loopbaan → Vaartijd ("Stageoverzicht (PDF)", zodra er stagedagen zijn).
       Keuze van de gebruiker: altijd naam, stageperiode, doel en behaalde dagen, vaartijd per schip, de
       lijst van reizen en de totalen. Met een vinkje erbij: vakken voor handtekeningen, en lading en

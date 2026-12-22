@@ -20,6 +20,8 @@ export interface Voyage {
   distance_nm: number | null;
   cargo: string | null;
   notes: string | null;
+  /** The route that was sailed, see voyageRoute.ts; null when the user has not said. */
+  route: string | null;
   created_at: string;
   updated_at: string;
 }

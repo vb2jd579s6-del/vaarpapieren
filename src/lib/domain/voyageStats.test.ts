@@ -17,7 +17,7 @@ const voyage = (from: string, departure: string, to: string, arrival: string | n
   const id = (name: string) => ports.find((p) => p.name === name)?.id ?? null;
   return {
     id: nextId++, vessel_id: 1, vessel_name: "MV Test", from_port: from, from_port_id: id(from), to_port: to, to_port_id: id(to),
-    departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: null, cargo: null, notes: null, created_at: "", updated_at: "", ...extra,
+    departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: null, cargo: null, notes: null, route: null, created_at: "", updated_at: "", ...extra,
   };
 };
 const stats = (voyages: Voyage[]) => voyageStats(voyages, portStays(voyages, [service]), visitedPorts(voyages, ports, TODAY), TODAY);
@@ -59,6 +59,19 @@ describe("voyage statistics", () => {
       voyage("Moerdijk", "2026-11-28", "Moerdijk", null, { distance_nm: 0 }),
     ]);
     expect(s).toMatchObject({ ports: 3, arrived: 2, withMiles: 1, miles: 300, daysAtSea: 5, daysInPort: 2 + 20 + 24, longest: { voyage: { to_port: "Moerdijk" } } });
+  });
+  it("never counts the estimated length of a route", () => {
+    const route = JSON.stringify({ points: [[53.5, 10], [52, 4]], via: [], nm: 795 });
+    const sailed = (route: string | null) => [
+      voyage("Rotterdam", "2026-11-01", "Hamburg", "2026-11-03", { id: 1, distance_nm: 300, route }),
+      voyage("Hamburg", "2026-11-05", "Moerdijk", "2026-11-07", { id: 2, route }),
+      voyage("Moerdijk", "2026-12-20", "Santos", null, { id: 3, route }),
+    ];
+    const s = stats(sailed(route));
+    expect(s).toMatchObject({ arrived: 2, withMiles: 1, miles: 300 });
+    // Of two equally long voyages, only a distance of the user makes one the farthest.
+    expect(s.longest?.voyage.id).toBe(1);
+    expect({ ...s, longest: s.longest?.length }).toEqual({ ...stats(sailed(null)), longest: s.longest?.length });
   });
   it("is empty without voyages", () => {
     expect(voyageStats([], [], [], TODAY)).toMatchObject({ ports: 0, countries: [], arrived: 0, miles: 0, daysAtSea: 0, daysInPort: 0, longest: null });

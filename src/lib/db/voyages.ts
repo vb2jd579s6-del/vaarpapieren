@@ -7,7 +7,7 @@ export type VoyageInput = Omit<StoredVoyage, "id" | "created_at" | "updated_at">
 
 const COLUMNS = [
   "vessel_id", "from_port", "from_port_id", "to_port", "to_port_id", "departure_date", "departure_time",
-  "arrival_date", "arrival_time", "distance_nm", "cargo", "notes",
+  "arrival_date", "arrival_time", "distance_nm", "cargo", "notes", "route",
 ] as const satisfies (keyof VoyageInput)[];
 
 const values = (v: VoyageInput) => COLUMNS.map((c) => v[c]);
@@ -31,6 +31,15 @@ export async function updateVoyage(db: Db, id: number, v: VoyageInput): Promise<
     `UPDATE voyage SET ${COLUMNS.map((c, i) => `${c} = $${i + 1}`).join(", ")}, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
      WHERE id = $${COLUMNS.length + 1}`,
     [...values(v), id],
+  );
+}
+
+/** Sets the route chosen for these voyages (see domain/voyageRoute.ts), or takes it away with null. */
+export async function setVoyageRoute(db: Db, ids: number[], route: string | null): Promise<void> {
+  if (!ids.length) return;
+  await db.execute(
+    `UPDATE voyage SET route = $1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id IN (${ids.map((_, i) => `$${i + 2}`).join(", ")})`,
+    [route, ...ids],
   );
 }
 

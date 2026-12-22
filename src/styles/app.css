@@ -479,6 +479,66 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .port-maps li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .map-error { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(320px, calc(100% - 24px)); margin: 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--critical); border-radius: var(--radius); font-size: 14px; }
 
+/* The lines of the voyages on the globe: their card, and the vessels under way on them. */
+.route-card:focus { outline: none; }
+.route-card header strong > span { color: var(--course); }
+.route-card ul { gap: 8px; }
+.route-card li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.route-card .btn { flex: none; }
+.route-open { display: block; font-size: 13px; }
+.map-card .port-lines { padding-top: 8px; border-top: 1px solid var(--border); }
+.port-lines .visit > span:first-child { color: var(--course); }
+.globe.on-line, .globe.on-line:active { cursor: pointer; }
+.globe canvas.line-ships { position: absolute; inset: 0; pointer-events: none; }
+.line-ship { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
+/* What is known of a voyage in the list, with a dot only between parts that are there. */
+.voyage-facts > * + *::before { content: " · "; }
+
+/* The small map to choose a route on. Its + and − are those of the globe: .map-buttons in app.css. */
+.route-map { position: relative; width: 100%; min-width: 0; height: 260px; flex: none; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.route-map:focus-visible { outline: 2px solid var(--course); outline-offset: 2px; }
+.route-map.on-line { cursor: pointer; }
+.route-map:active { cursor: grabbing; }
+.route-map canvas { display: block; width: 100%; height: 100%; }
+.route-map .map-buttons { left: auto; }
+.route-port { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; display: grid; place-items: center; pointer-events: none; }
+.route-port i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 2px var(--accent-contrast); }
+.route-port span { position: absolute; max-width: 150px; overflow: hidden; text-overflow: ellipsis; line-height: 18px; white-space: nowrap; font-size: 14px; font-weight: 600; color: #ffffff; text-shadow: 0 0 3px #04100f, 0 0 3px #04100f, 0 1px 6px #04100f; }
+.route-port .below { top: 22px; }
+.route-port .above { bottom: 22px; }
+.route-port .right { left: 22px; }
+.route-port .left { right: 22px; }
+.route-number { position: absolute; z-index: 1; left: 50%; top: 50%; padding: 0; display: grid; place-items: center; border: 1.5px solid #dcebea; border-radius: 50%; background: #0b2327; color: #ffffff; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; }
+.route-number:hover { background: #143238; border-color: #ffffff; }
+.route-number[aria-pressed="true"] { background: var(--course); border-color: #061619; color: #061619; }
+.route-point { position: absolute; z-index: 1; left: 50%; top: 50%; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border: 0; background: none; cursor: pointer; }
+.route-point i { width: 11px; height: 11px; border-radius: 50%; background: var(--course); box-shadow: 0 0 0 2px #061619; }
+.route-point:hover i { box-shadow: 0 0 0 2px #061619, 0 0 0 4px #ffffff; }
+.route-number:focus-visible, .route-point:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; border-radius: 50%; }
+
+/* The choice of a route, in the voyage window and on the globe */
+.route-choice { display: flex; flex-direction: column; gap: 8px; }
+.route-choice p { margin: 0; }
+.route-choice p strong { color: var(--warning); font-weight: 600; }
+.route-options { display: flex; flex-direction: column; gap: 2px; }
+.route-option { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 30px; padding: 3px 8px; margin: 0 -8px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; }
+.route-option:hover { background: var(--surface-2); }
+.route-option:has(:focus-visible) { outline: 2px solid var(--accent); }
+.route-option:has(:checked) > span:first-of-type { font-weight: 600; }
+.route-option input { margin: 0; }
+/* As high without buttons, so that nothing moves when they come and go. */
+.route-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 28px; }
+
+/* The voyage window */
+.route-question { display: flex; flex-direction: column; gap: 8px; }
+/* A port is being typed: the section keeps its place. */
+.route-question[inert] { opacity: 0.4; }
+/* The window grows downwards when the routes appear, and its buttons stay in sight. */
+.modal:has(> .modal-body > .voyage-ports) { margin-top: 24px; }
+.modal:has(> .modal-body > .voyage-ports) > .modal-footer { position: sticky; bottom: -20px; z-index: 3; margin: 8px -26px -20px; padding: 12px 26px 20px; background: var(--surface); }
+/* Room beside the map to scroll on, in a low window. */
+@media (max-height: 640px) { .route-question .route-map { height: 200px; } }
+
 /* Voyage statistics */
 .voyage-stats { display: flex; flex-direction: column; gap: 34px; max-width: 860px; padding-top: 10px; }
 .voyage-stats h3 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }

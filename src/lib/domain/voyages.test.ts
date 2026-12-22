@@ -9,7 +9,7 @@ const service = (on: string, off: string | null, vessel = 1): SeaService => ({
 let nextId = 1;
 const voyage = (from: string, departure: string, to: string, arrival: string | null, extra: Partial<Voyage> = {}): Voyage => ({
   id: nextId++, vessel_id: 1, vessel_name: "MV Test", from_port: from, from_port_id: null, to_port: to, to_port_id: null,
-  departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: null, cargo: null, notes: null, created_at: "", updated_at: "", ...extra,
+  departure_date: departure, departure_time: null, arrival_date: arrival, arrival_time: null, distance_nm: null, cargo: null, notes: null, route: null, created_at: "", updated_at: "", ...extra,
 });
 const TODAY = "2026-12-22";
 const short = (voyages: Voyage[], services: SeaService[]) => portStays(voyages, services).map((s) => [s.port.name, s.from, s.to]);

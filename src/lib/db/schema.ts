@@ -1,7 +1,7 @@
 import type { Db } from "./types";
 
 /** Number of the last file in src-tauri/migrations; a test keeps the two together. */
-export const LATEST_MIGRATION = 7;
+export const LATEST_MIGRATION = 8;
 
 /**
  * Refuses a database that was not brought up to date. The SQL plugin runs the migrations only with

@@ -12,6 +12,8 @@ export const SETTING_KEYS = {
   careerRole: "career_role",
   internshipGoal: "internship_goal",
   internshipPeriod: "internship_period",
+  /** "0" when the lines between ports on the globe are hidden. */
+  globeRoutes: "globe_routes",
   /** Per computer: not exported, since Windows has no Touch ID. */
   lockEnabled: "lock_enabled",
   thresholds: "notification_thresholds",

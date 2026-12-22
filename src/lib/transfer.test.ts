@@ -7,8 +7,9 @@ import { getSetting, setSetting } from "./db/settings";
 import { createTestDb } from "./db/testDb";
 import { addSeaService, listSeaService } from "./db/seaService";
 import { addVessel, listVessels } from "./db/vessels";
-import { addVoyage, listVoyages } from "./db/voyages";
+import { addVoyage, listVoyages, setVoyageRoute } from "./db/voyages";
 import { createVersion, listVersions } from "./db/versions";
+import { routeText } from "./domain/voyageRoute";
 import { buildExport, exportFileName, InvalidExportError, parseExport, replaceWithImport } from "./transfer";
 
 async function filledDb() {
@@ -29,7 +30,7 @@ async function filledDb() {
   await addSeaService(db, { vessel_id: await addVessel(db, { name: "MV Nu", vessel_type: null, imo_number: null, length_m: null, breadth_m: null }), rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
   await addVoyage(db, {
     vessel_id: 2, from_port: "Rotterdam", from_port_id: 31140, to_port: "Moerdijk", to_port_id: null, departure_date: "2026-10-01", departure_time: "08:30",
-    arrival_date: "2026-10-02", arrival_time: null, distance_nm: 40.5, cargo: "Containers", notes: null,
+    arrival_date: "2026-10-02", arrival_time: null, distance_nm: 40.5, cargo: "Containers", notes: null, route: null,
   });
   await addBerth(db, { vessel_id: 2, port: "Moerdijk", port_id: null, since_date: "2026-10-02", since_time: "14:05", name: "Kade é", lat: 51.7, lon: 4.6, heading: 45 });
   await addBerth(db, { vessel_id: 2, port: "Rotterdam", port_id: 31140, since_date: "2026-10-01", since_time: null, name: null, lat: 51.9, lon: 4.4, heading: 0 });
@@ -40,7 +41,7 @@ describe("export and import", () => {
   it("moves everything except the activation to another database", async () => {
     const source = await filledDb();
     const manifest = await buildExport(source, "1.2.0", new Date("2026-10-26T12:00:00Z"));
-    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 6, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
+    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 7, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
     expect(manifest.settings).toEqual({ language: "de", notification_thresholds: "[30,7]", internship_period: "2026-09-01/2027-01-31" });
 
     // The target already has other data, which the import replaces.
@@ -89,6 +90,29 @@ describe("export and import", () => {
     // New records after the import do not collide with imported ids.
     const next = await createClass(target, "Nieuw", "Other");
     expect(next).toBeGreaterThan(Math.max(...manifest.classes.map((c) => c.id)));
+  });
+
+  it("moves the route of a voyage, and imports voyages from before there were routes", async () => {
+    const source = await filledDb();
+    const route = routeText({ points: [[51.9, 4.4], [51.75, 4.55], [51.7, 4.6]], via: [[51.75, 4.55]], nm: 41 });
+    await setVoyageRoute(source, [1], route);
+    const manifest = await buildExport(source, "1.6.0");
+    const target = createTestDb();
+    await replaceWithImport(target, parseExport(JSON.stringify(manifest)));
+    expect((await listVoyages(target))[0].route).toBe(route);
+    expect(await listVoyages(target)).toEqual(await listVoyages(source));
+
+    const [{ route: _, ...voyage }] = manifest.voyages;
+    const withVoyage = (v: object, formatVersion = 7) => JSON.stringify({ ...manifest, formatVersion, voyages: [v] });
+    expect(parseExport(withVoyage({ ...voyage, route: null })).voyages[0].route).toBeNull();
+    for (const wrong of [undefined, "", "nonsense", 5, { points: [], via: [], nm: 1 }, '{"points":[[51.9,4.4]],"via":[],"nm":1}', '{"points":[[51.9,4.4],[95,4.6]],"via":[],"nm":1}']) {
+      expect(() => parseExport(withVoyage({ ...voyage, route: wrong }))).toThrow(/invalid voyage/);
+    }
+
+    const old = parseExport(withVoyage(voyage, 6));
+    expect(old.voyages[0].route).toBeNull();
+    await replaceWithImport(target, old);
+    expect(await listVoyages(target)).toMatchObject([{ ...voyage, route: null }]);
   });
 
   it("refuses broken or foreign files before touching anything", () => {
