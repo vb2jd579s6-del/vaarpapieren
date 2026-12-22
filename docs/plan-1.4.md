@@ -125,6 +125,11 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       bestandsgrootte. Pas na "Downloaden" wordt de kaart opgehaald en bewaard; "Annuleren" bewaart
       niets. Voor het opzoeken zijn al wat grove tegels nodig (meestal 1 tot 4 MB). De schatting zat
       bij zes havens binnen ongeveer 2 MB van het echte bestand (`estimateBytes` in `portMap.ts`).
+- [x] Verbeteringen, op verzoek (22 december 2026): kost het zoeken meer dan 5 MB (Duisburg met de
+      vaarweg), dan vraagt de app eerst of hij verder mag; een knop "Stoppen" tijdens zoeken en
+      downloaden; en bij Instellingen → Gegevens een lijst van de kaarten, met grootte en een knop
+      om ze te verwijderen. Annuleren, stoppen, de vraag bij 5 MB, bewaren en verwijderen zijn getest
+      in een losse testversie van de Mac-app. Op Windows is de detailkaart nog niet getest.
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
