@@ -108,6 +108,12 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       in de export: op een andere computer download je ze opnieuw. Ophalen en bewaren:
       `src-tauri/src/port_map.rs`; tegels en ligging: `portMap.ts`; tekenen: `drawPortMap.ts`.
       Op 22 december 2026 getest in de voorbeeldweergave en in een losse testversie van de app.
+- [x] Rivierhavens erbij, op verzoek: 28 havens aan de Rijn, Trent, Ouse, Maas en Waal, zoals Duisburg,
+      Stürzelberg, Köln, Basel en Flixborough (Wikidata). De lijst telt nu 3912 havens.
+      `scripts/build-ports.py` werkt ook zonder de World Port Index, voor alleen extra havens.
+- [x] De lichte cirkel rond een bezochte haven is half zo groot, op verzoek.
+- [ ] Op verzoek: de detailkaart als strook van hooguit 4 km langs het havenwater in plaats van een
+      cirkel van 15 km, en als extra keuze de hele vaarweg naar zee (Goole met de Humber).
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
