@@ -294,6 +294,18 @@ export const en: Messages = {
     filter: "PDF",
   },
   career: { seaTime: "Sea time", requirements: "Requirements per role" },
+  vessels: {
+    title: "Vessels",
+    intro: "The vessels you have sailed on. A change here applies to all your periods on that vessel.",
+    add: "Add vessel",
+    edit: "Edit vessel",
+    name: "Name of the vessel",
+    other: "Add another vessel…",
+    empty: "No vessels yet. They appear here when you add a period aboard.",
+    inUse: "There are still periods aboard this vessel.",
+    deleteTitle: "Delete vessel?",
+    deleteMessage: (vessel: string) => `${vessel} will be removed from your list.`,
+  },
   seaTime: {
     title: "Sea time",
     intro: "Keep track of your periods aboard. Days aboard two vessels at once count once.",

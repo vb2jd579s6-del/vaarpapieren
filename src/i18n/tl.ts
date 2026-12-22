@@ -294,6 +294,18 @@ export const tl: Messages = {
     filter: "PDF",
   },
   career: { seaTime: "Sea time", requirements: "Mga kailangan bawat posisyon" },
+  vessels: {
+    title: "Mga barko",
+    intro: "Ang mga barkong nasakyan mo. Ang pagbabago rito ay para sa lahat ng panahon mo sa barkong iyon.",
+    add: "Magdagdag ng barko",
+    edit: "I-edit ang barko",
+    name: "Pangalan ng barko",
+    other: "Magdagdag ng ibang barko…",
+    empty: "Wala pang barko. Lalabas sila rito kapag nagdagdag ka ng panahon sa barko.",
+    inUse: "May mga panahon pa sa barkong ito.",
+    deleteTitle: "Burahin ang barko?",
+    deleteMessage: (vessel: string) => `Aalisin ang ${vessel} sa listahan mo.`,
+  },
   seaTime: {
     title: "Sea time",
     intro: "Itala ang iyong mga panahon sa barko. Isang beses lang bibilangin ang mga araw na sabay kang nasa dalawang barko.",

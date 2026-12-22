@@ -45,7 +45,7 @@ formulier. Het tabblad Reizen komt in 1.5.
 
 ## 1.5 — reizen en wereldkaart
 - [x] Stageperiode instellen onder Loopbaan; alle schepen daarbinnen tellen samen, met dagen per schip.
-- [ ] Schepenlijst, gevuld vanuit de bestaande periodes.
+- [x] Schepenlijst, gevuld vanuit de bestaande periodes; in een periode kies je het schip uit de lijst.
 - [ ] Havenlijst met ligging; bron en licentie controleren.
 - [ ] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender.
 - [ ] Grijze wereldkaart met satellietcirkels op wereld- en continenthoogte; licentie en

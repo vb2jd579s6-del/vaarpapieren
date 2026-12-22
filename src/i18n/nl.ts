@@ -293,6 +293,18 @@ export const nl = {
     filter: "PDF",
   },
   career: { seaTime: "Vaartijd", requirements: "Eisen per functie" },
+  vessels: {
+    title: "Schepen",
+    intro: "De schepen waarop je hebt gevaren. Een wijziging hier geldt voor al je periodes op dat schip.",
+    add: "Schip toevoegen",
+    edit: "Schip bewerken",
+    name: "Naam van het schip",
+    other: "Ander schip toevoegen…",
+    empty: "Nog geen schepen. Ze komen hier vanzelf bij als je een periode aan boord toevoegt.",
+    inUse: "Er horen nog periodes aan boord bij dit schip.",
+    deleteTitle: "Schip verwijderen?",
+    deleteMessage: (vessel: string) => `${vessel} wordt uit je lijst verwijderd.`,
+  },
   seaTime: {
     title: "Vaartijd",
     intro: "Houd je periodes aan boord bij. Dagen dat je op twee schepen tegelijk stond, tellen één keer.",

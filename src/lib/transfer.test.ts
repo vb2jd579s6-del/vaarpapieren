@@ -5,6 +5,7 @@ import { listNotificationLog, markNotified } from "./db/notificationLog";
 import { getSetting, setSetting } from "./db/settings";
 import { createTestDb } from "./db/testDb";
 import { addSeaService, listSeaService } from "./db/seaService";
+import { addVessel, listVessels } from "./db/vessels";
 import { createVersion, listVersions } from "./db/versions";
 import { buildExport, exportFileName, InvalidExportError, parseExport, replaceWithImport } from "./transfer";
 
@@ -22,8 +23,8 @@ async function filledDb() {
   await setSetting(db, "notification_thresholds", "[30,7]");
   await setSetting(db, "internship_period", "2026-09-01/2027-01-31");
   await setSetting(db, "activated", "1");
-  await addSeaService(db, { vessel_name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456", rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
-  await addSeaService(db, { vessel_name: "MV Nu", vessel_type: null, imo_number: null, rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
+  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MT Voorbeeld", vessel_type: "tanker", imo_number: "9123456" }), rank: "OOW", sign_on: "2025-01-01", sign_off: "2025-04-30", notes: null });
+  await addSeaService(db, { vessel_id: await addVessel(db, { name: "MV Nu", vessel_type: null, imo_number: null }), rank: null, sign_on: "2026-09-01", sign_off: null, notes: "aan boord", counts_for_internship: 1, planned_sign_off: "2027-02-01" });
   return db;
 }
 
@@ -31,7 +32,7 @@ describe("export and import", () => {
   it("moves everything except the activation to another database", async () => {
     const source = await filledDb();
     const manifest = await buildExport(source, "1.2.0", new Date("2026-10-26T12:00:00Z"));
-    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 3, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
+    expect(manifest).toMatchObject({ format: "vaarpapieren-export", formatVersion: 4, appVersion: "1.2.0", exportedAt: "2026-10-26T12:00:00.000Z" });
     expect(manifest.settings).toEqual({ language: "de", notification_thresholds: "[30,7]", internship_period: "2026-09-01/2027-01-31" });
 
     // The target already has other data, which the import replaces.
@@ -47,6 +48,10 @@ describe("export and import", () => {
     expect(await listVersions(target)).toEqual(await listVersions(source));
     expect(await listNotificationLog(target)).toEqual(await listNotificationLog(source));
     expect(await listSeaService(target)).toEqual(await listSeaService(source));
+    expect(await listVessels(target)).toEqual(await listVessels(source));
+    const { vessels: _, ...withoutVessels } = manifest;
+    expect(() => parseExport(JSON.stringify(withoutVessels))).toThrow(/vessels/);
+    expect(() => parseExport(JSON.stringify({ ...manifest, vessels: manifest.vessels.slice(1) }))).toThrow(/sea service/);
     expect(await getSetting(target, "language")).toBe("de");
     expect(await getSetting(target, "activated")).toBe("1");
     // New records after the import do not collide with imported ids.
@@ -76,7 +81,7 @@ describe("export and import", () => {
     const parsed = parseExport(JSON.stringify(v1));
     expect(parsed.seaService).toEqual([]);
     const db = createTestDb();
-    await addSeaService(db, { vessel_name: "Oud", vessel_type: null, imo_number: null, rank: null, sign_on: "2020-01-01", sign_off: null, notes: null });
+    await addSeaService(db, { vessel_id: await addVessel(db, { name: "Oud", vessel_type: null, imo_number: null }), rank: null, sign_on: "2020-01-01", sign_off: null, notes: null });
     await replaceWithImport(db, parsed);
     expect(await listSeaService(db)).toEqual([]);
   });

@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Requirements } from "../components/Requirements";
 import { SeaTime } from "../components/SeaTime";
 import { SegmentedControl } from "../components/SegmentedControl";
+import { Vessels } from "../components/Vessels";
 import { t } from "../i18n";
 
-type Section = "seaTime" | "requirements";
+type Section = "seaTime" | "vessels" | "requirements";
 
-/** Sea time and the certificates a role needs. */
+/** Sea time, the vessels and the certificates a role needs. */
 export function Career({ onAddDocument }: { onAddDocument: (name: string) => void }) {
   const [section, setSection] = useState<Section>("seaTime");
   return (
@@ -19,11 +20,13 @@ export function Career({ onAddDocument }: { onAddDocument: (name: string) => voi
           onChange={setSection}
           segments={[
             { id: "seaTime", label: t.career.seaTime },
+            { id: "vessels", label: t.vessels.title },
             { id: "requirements", label: t.career.requirements },
           ]}
         />
       </div>
       {section === "seaTime" && <SeaTime />}
+      {section === "vessels" && <Vessels />}
       {section === "requirements" && <Requirements onAdd={onAddDocument} />}
     </div>
   );

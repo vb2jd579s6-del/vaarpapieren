@@ -7,6 +7,8 @@ import { addSeaService, deleteSeaService, listSeaService, setPlannedSignOff, upd
 import { createTestDb } from "./testDb";
 import type { Db } from "./types";
 import { createVersion, listVersions, type NewVersion } from "./versions";
+import { addVessel, deleteVessel, listVessels, updateVessel } from "./vessels";
+import { parseExport, replaceWithImport } from "../transfer";
 
 const version = (class_id: number, issue_date: string, expiry_date: string | null = null): NewVersion => ({
   class_id,
@@ -108,15 +110,60 @@ describe("repositories", () => {
 describe("sea service", () => {
   it("adds, lists newest first, updates and deletes periods", async () => {
     const db = createTestDb();
-    const base = { vessel_type: "tanker" as const, imo_number: "9123456", rank: "OOW", notes: null };
-    const a = await addSeaService(db, { ...base, vessel_name: " MT Example ", sign_on: "2025-01-01", sign_off: "2025-04-30" });
-    await addSeaService(db, { ...base, vessel_name: "MV Other", sign_on: "2026-09-01", sign_off: null });
+    const example = await addVessel(db, { name: " MT Example ", vessel_type: "tanker", imo_number: "9123456" });
+    const other = await addVessel(db, { name: "MV Other", vessel_type: null, imo_number: null });
+    const base = { vessel_id: example, rank: "OOW", notes: null };
+    const a = await addSeaService(db, { ...base, sign_on: "2025-01-01", sign_off: "2025-04-30" });
+    await addSeaService(db, { ...base, vessel_id: other, sign_on: "2026-09-01", sign_off: null });
     expect((await listSeaService(db)).map((s) => s.vessel_name)).toEqual(["MV Other", "MT Example"]);
-    await updateSeaService(db, a, { ...base, vessel_name: "MT Example", sign_on: "2025-01-01", sign_off: "2025-05-15" });
+    await updateSeaService(db, a, { ...base, sign_on: "2025-01-01", sign_off: "2025-05-15" });
     expect((await listSeaService(db)).find((s) => s.id === a)?.sign_off).toBe("2025-05-15");
-    await expect(addSeaService(db, { ...base, vessel_name: "X", sign_on: "2025-02-01", sign_off: "2025-01-01" })).rejects.toThrow();
+    await expect(addSeaService(db, { ...base, sign_on: "2025-02-01", sign_off: "2025-01-01" })).rejects.toThrow();
     await deleteSeaService(db, a);
     expect(await listSeaService(db)).toHaveLength(1);
+
+    await updateVessel(db, other, { name: "MV Renamed", vessel_type: "cargo", imo_number: "9000001" });
+    expect((await listSeaService(db))[0]).toMatchObject({ vessel_name: "MV Renamed", vessel_type: "cargo", imo_number: "9000001" });
+    await expect(deleteVessel(db, other)).rejects.toThrow(); // still in use
+    await deleteVessel(db, example);
+    expect((await listVessels(db)).map((v) => v.name)).toEqual(["MV Renamed"]);
+  });
+});
+
+describe("migration 0005 (vessels)", () => {
+  it("fills the vessel list from the periods and keeps every period as it was", async () => {
+    const db = createTestDb(4);
+    await db.execute(`INSERT INTO sea_service (id, vessel_name, vessel_type, imo_number, rank, sign_on, sign_off, notes, counts_for_internship, planned_sign_off, created_at) VALUES
+      (3, 'MV Noordzee', 'cargo', '9123456', 'Stagiair', '2025-01-01', '2025-02-01', 'n', 0, NULL, 'c3'),
+      (5, ' mv noordzee ', NULL, '', NULL, '2026-01-01', '2026-02-01', NULL, 1, NULL, 'c5'),
+      (6, 'MV Noordzee', 'tanker', '9999999', NULL, '2024-01-01', '2024-02-01', NULL, 0, NULL, 'c6'),
+      (8, 'Zonder', 'tug', NULL, NULL, '2023-01-01', '2023-02-01', NULL, 0, NULL, 'c8'),
+      (9, 'ZONDER', 'yacht', NULL, NULL, '2026-10-21', NULL, NULL, 1, '2027-01-31', 'c9')`);
+    db.migrateRest();
+    const vessels = await listVessels(db);
+    expect(vessels.map((v) => [v.name.toLowerCase(), v.vessel_type, v.imo_number])).toEqual([
+      ["mv noordzee", "cargo", "9123456"], ["mv noordzee", "tanker", "9999999"], ["zonder", "yacht", null],
+    ]);
+    const list = await listSeaService(db);
+    expect(list.map((s) => [s.id, s.imo_number, s.sign_off, s.planned_sign_off, s.counts_for_internship, s.created_at])).toEqual([
+      [9, null, null, "2027-01-31", 1, "c9"], [5, "9123456", "2026-02-01", null, 1, "c5"], [3, "9123456", "2025-02-01", null, 0, "c3"],
+      [6, "9999999", "2024-02-01", null, 0, "c6"], [8, null, "2023-02-01", null, 0, "c8"],
+    ]);
+    expect(list[2]).toMatchObject({ rank: "Stagiair", notes: "n" });
+    // An import of the same data as an older export ends up the same.
+    const old = [
+      { id: 3, vessel_name: "MV Noordzee", vessel_type: "cargo", imo_number: "9123456", sign_on: "2025-01-01" },
+      { id: 5, vessel_name: " mv noordzee ", vessel_type: null, imo_number: "", sign_on: "2026-01-01" },
+      { id: 6, vessel_name: "MV Noordzee", vessel_type: "tanker", imo_number: "9999999", sign_on: "2024-01-01" },
+      { id: 8, vessel_name: "Zonder", vessel_type: "tug", imo_number: null, sign_on: "2023-01-01" },
+      { id: 9, vessel_name: "ZONDER", vessel_type: "yacht", imo_number: null, sign_on: "2026-10-21" },
+    ].map((s) => ({ rank: null, notes: null, sign_off: null, counts_for_internship: 1, planned_sign_off: null, created_at: "", updated_at: "", ...s }));
+    const m = parseExport(JSON.stringify({ format: "vaarpapieren-export", formatVersion: 3, appVersion: "1.4.0", exportedAt: "", classes: [], versions: [], files: [], notificationLog: [], settings: {}, seaService: old }));
+    const target = createTestDb();
+    await replaceWithImport(target, m);
+    const key = (s: { id: number; vessel_type: string | null; imo_number: string | null }) => `${s.id} ${s.vessel_type} ${s.imo_number}`;
+    expect((await listSeaService(target)).map(key).sort()).toEqual(list.map(key).sort());
+    expect(await listVessels(target)).toHaveLength(3);
   });
 });
 
