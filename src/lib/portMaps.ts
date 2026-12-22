@@ -1,21 +1,38 @@
-/** The drawn maps of ports: downloading them, only on request, and reading them from this computer. */
+/**
+ * The drawn maps of ports: downloading them, only on request, and reading them from this computer.
+ * A download has two steps: first a look at what the map would cover, and only when the user agrees
+ * with its size, the map itself.
+ */
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LatLon } from "./domain/globe";
 import { findHarbourWater } from "./domain/harbourWater";
-import { mapId, mapTiles, readArea, unpackTiles, writeArea, type MapArea, type Tile } from "./domain/portMap";
+import { areaPoints, areaSize, estimateBytes, mapId, mapTiles, readArea, sampleTiles, tileKey, unpackTiles, writeArea, type MapArea, type Tile } from "./domain/portMap";
+
+/** A map that the user can agree to download. */
+export interface MapPlan {
+  id: string;
+  area: MapArea;
+  tiles: Tile[];
+  /** In square kilometres. */
+  size: number;
+  /** Of the file, by estimate. */
+  bytes: number;
+}
 
 export interface PortMaps {
   /** The maps on this computer, by `mapId`, with what they cover. */
   saved: ReadonlyMap<string, MapArea>;
   /** Downloads that are busy, with the part that is in, from 0 to 1; null while looking for the water. */
   busy: ReadonlyMap<string, number | null>;
+  /** Waits for the user to agree. */
+  plan: MapPlan | null;
   /** What went wrong with the last download. */
   problem: { id: string; kind: "failed" | "noFairway" } | null;
 }
 
 // Kept outside the globe, so a download goes on when the user looks at another page.
-let state: PortMaps = { saved: new Map(), busy: new Map(), problem: null };
+let state: PortMaps = { saved: new Map(), busy: new Map(), plan: null, problem: null };
 const listeners = new Set<() => void>();
 
 function change(next: Partial<PortMaps>): void {
@@ -53,33 +70,75 @@ async function fetchTiles(id: string, tiles: Tile[], contents: boolean, onProgre
   return invoke<ArrayBuffer>("fetch_map_tiles", { id, tiles: tiles.map(({ z, x, y }) => [z, x, y]), contents, progress });
 }
 
+function failed(id: string, err: unknown): void {
+  console.error("Could not download the map", err);
+  change({ problem: { id, kind: "failed" } });
+  void invoke("cancel_port_map", { id }).catch(() => {});
+}
+
+/** Forgets the plan, and the tiles that were fetched for it. */
+export function cancelPortMap(): void {
+  const { plan } = state;
+  if (!plan) return;
+  change({ plan: null });
+  void invoke("cancel_port_map", { id: plan.id }).catch(() => {});
+}
+
 /**
- * Asks OpenFreeMap for the map of a port, with or without the way to the open sea. Only call this
- * when the user presses the button for it. Returns what the new map covers.
+ * Finds out what the map of a port would cover, with or without the way to the open sea, and how
+ * large it would be. Asks OpenFreeMap for the coarse tiles that takes, so only call this when the
+ * user presses the button for it.
  */
-export async function downloadPortMap(place: LatLon, withFairway: boolean): Promise<MapArea | null> {
+export async function planPortMap(place: LatLon, withFairway: boolean): Promise<MapPlan | null> {
   const id = mapId(place);
   if (state.busy.has(id)) return null;
+  cancelPortMap();
   change({ problem: null });
   setBusy(id, null);
   try {
-    const area: MapArea = await findHarbourWater(place, async (tiles) => unpackTiles(await fetchTiles(id, tiles, true)), withFairway);
-    const known = state.saved.get(id);
-    if (withFairway && !area.fairway) change({ problem: { id, kind: "noFairway" } });
-    if (known && !area.fairway) {
-      await invoke("cancel_port_map", { id });
-      return null;
+    const known = new Map<string, number>();
+    const source = async (tiles: Tile[]) => {
+      const contents = unpackTiles(await fetchTiles(id, tiles, true));
+      for (const [key, bytes] of contents) known.set(key, bytes.length);
+      return contents;
+    };
+    const area: MapArea = await findHarbourWater(place, source, withFairway);
+    if (withFairway && !area.fairway) {
+      change({ problem: { id, kind: "noFairway" } });
+      if (state.saved.has(id)) {
+        await invoke("cancel_port_map", { id });
+        return null;
+      }
     }
     const tiles = mapTiles(place, area);
+    await source(sampleTiles(tiles).filter((tile) => !known.has(tileKey(tile))));
+    cancelPortMap(); // another port may have been planned in the meantime
+    const plan: MapPlan = { id, area, tiles, size: areaSize(areaPoints(area)), bytes: estimateBytes(tiles, known) };
+    change({ plan });
+    return plan;
+  } catch (err) {
+    failed(id, err);
+    return null;
+  } finally {
+    setBusy(id, undefined);
+  }
+}
+
+/** Downloads the map as planned, after the user has seen its size and agreed. */
+export async function downloadPlan(): Promise<MapPlan | null> {
+  const { plan } = state;
+  if (!plan) return null;
+  const { id, area, tiles } = plan;
+  setBusy(id, 0);
+  change({ plan: null, problem: null });
+  try {
     await fetchTiles(id, tiles, false, (done) => state.busy.has(id) && setBusy(id, done / tiles.length));
     await invoke("save_port_map", { id, tiles: tiles.map(({ z, x, y }) => [z, x, y]), area: writeArea(area) });
     read.delete(id);
     change({ saved: new Map([...state.saved, [id, area]]) });
-    return area;
+    return plan;
   } catch (err) {
-    console.error("Could not download the map", err);
-    change({ problem: { id, kind: "failed" } });
-    void invoke("cancel_port_map", { id }).catch(() => {});
+    failed(id, err);
     return null;
   } finally {
     setBusy(id, undefined);

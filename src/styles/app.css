@@ -440,6 +440,8 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .map-credits button { padding: 0 3px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; pointer-events: auto; }
 /* On the light map: a dark plate behind the names of the ports and the source. */
 .globe.drawn .map-port span, .globe.drawn .map-credits { padding: 0 7px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 88%, transparent); text-shadow: none; }
+/* What a map would cover, before downloading it: the white strip on the globe, and this white bar. */
+.map-plan { position: absolute; z-index: 3; top: 58px; right: 12px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 16px; padding: 10px 14px; border-radius: var(--radius); background: #ffffff; color: #10201f; box-shadow: var(--shadow); font-weight: 600; cursor: auto; }
 .map-error { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: min(320px, calc(100% - 24px)); margin: 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--critical); border-radius: var(--radius); font-size: 14px; }
 
 /* Voyage statistics */

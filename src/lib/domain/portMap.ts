@@ -96,6 +96,65 @@ export function mapTiles(port: LatLon, area: MapArea): Tile[] {
   return [...tiles.values()].slice(0, all + MAX_FINE);
 }
 
+/** Share of its size that a tile takes in the file. */
+const PACKED = 0.66;
+/** Usual sizes of the coarse tiles, from zoom 5 on; there are only a few of them. */
+const COARSE_BYTES = [200_000, 150_000, 120_000, 80_000, 110_000, 80_000, 45_000, 40_000];
+const SURVEY_ZOOM = 12;
+/** So many of the finer tiles say how large the others are. */
+const SAMPLES = 10;
+
+/** Tiles spread over the finest levels, to estimate the size with. */
+export function sampleTiles(tiles: Tile[]): Tile[] {
+  return [MAX_ZOOM - 1, MAX_ZOOM].flatMap((z) => {
+    const level = tiles.filter((t) => t.z === z);
+    const count = Math.min(SAMPLES, level.length);
+    return Array.from({ length: count }, (_, i) => level[Math.floor(((i + 0.5) * level.length) / count)]);
+  });
+}
+
+/** About how large the file with these tiles becomes; `known` are the sizes of the tiles that are in. */
+export function estimateBytes(tiles: Tile[], known: ReadonlyMap<string, number>): number {
+  const survey = [...known].filter(([key]) => key.startsWith(`${SURVEY_ZOOM}-`)).map(([, size]) => size);
+  const usual = survey.length > 0 ? survey.reduce((a, b) => a + b, 0) / survey.length : COARSE_BYTES[SURVEY_ZOOM - MIN_ZOOM];
+  // How much there is on the map here: what the coarse tile has for this part of it.
+  const share = ({ z, x, y }: Tile) => {
+    const up = z - SURVEY_ZOOM;
+    return (known.get(tileKey({ z: SURVEY_ZOOM, x: x >> up, y: y >> up })) ?? usual) / 4 ** up;
+  };
+  let bytes = 0;
+  for (let z = MIN_ZOOM; z <= MAX_ZOOM; z++) {
+    const level = tiles.filter((t) => t.z === z);
+    const measured = level.filter((t) => known.has(tileKey(t)));
+    const missing = level.filter((t) => !known.has(tileKey(t)));
+    const size = measured.reduce((sum, t) => sum + known.get(tileKey(t))!, 0);
+    bytes += size;
+    if (z <= SURVEY_ZOOM) bytes += missing.length * (z === SURVEY_ZOOM ? usual : COARSE_BYTES[z - MIN_ZOOM] / PACKED);
+    else if (measured.length > 0) bytes += (size / Math.max(1, measured.reduce((sum, t) => sum + share(t), 0))) * missing.reduce((sum, t) => sum + share(t), 0);
+  }
+  return bytes * PACKED;
+}
+
+/** The size of the strip around these places, in square kilometres. */
+export function areaSize(places: LatLon[]): number {
+  const step = 0.5;
+  const reach = MAP_REACH * EARTH_KM;
+  const perDegree = EARTH_KM * RAD;
+  const cells = new Set<string>();
+  for (const place of places) {
+    const lon = places[0].lon + ((((place.lon - places[0].lon + 180) % 360) + 360) % 360) - 180;
+    const middle = (place.lat * perDegree) / step;
+    for (let row = Math.floor(middle - reach / step); row <= middle + reach / step; row++) {
+      const north = (row + 0.5 - middle) * step;
+      if (Math.abs(north) > reach) continue;
+      const wide = Math.sqrt(reach ** 2 - north ** 2) / step;
+      const x = (lon * perDegree * Math.cos((((row + 0.5) * step) / perDegree) * RAD)) / step;
+      for (let column = Math.ceil(x - wide - 0.5); column + 0.5 <= x + wide; column++) cells.add(`${row} ${column}`);
+    }
+  }
+  return cells.size * step ** 2;
+}
+
 /** From read_port_map in src-tauri/src/port_map.rs: the contents per tile. */
 export function unpackTiles(buffer: ArrayBuffer): Map<string, Uint8Array> {
   const view = new DataView(buffer);

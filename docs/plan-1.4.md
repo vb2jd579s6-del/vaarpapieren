@@ -120,6 +120,11 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
 - [x] Op verzoek, als extra keuze: "Met vaarweg naar zee". Die zoekt de weg naar open zee (rondom 12 km
       geen land) en neemt het hele water mee, zoals de Humber bij Goole. Kan ook later nog bij een
       kaart die er al is. Het zoeken: `harbourWater.ts`, op de grove tegels (zoom 12).
+- [x] Voorwaarde van de gebruiker: eerst zien, dan downloaden. Een klik op een van beide knoppen toont
+      het gebied als witte strook op de bol, met in een witte balk de oppervlakte en de geschatte
+      bestandsgrootte. Pas na "Downloaden" wordt de kaart opgehaald en bewaard; "Annuleren" bewaart
+      niets. Voor het opzoeken zijn al wat grove tegels nodig (meestal 1 tot 4 MB). De schatting zat
+      bij zes havens binnen ongeveer 2 MB van het echte bestand (`estimateBytes` in `portMap.ts`).
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
