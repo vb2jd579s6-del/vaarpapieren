@@ -54,6 +54,15 @@ describe("reading a stay", () => {
     expect(short("10 dagen in het droogdok gelegen in Rotterdam")).toEqual(["= Rotterdam ? > ?"]);
     expect(short("Droogdok in Rotterdam op 5 februari 2026")).toEqual(["= Rotterdam 2026-02-05 > ?"]);
   });
+  it("asks for the port when only the dates are told, unless the text was at a port", () => {
+    expect(short("In het droogdok, 5 feb 2026 10:00 - 15 feb 2026 15:00")).toEqual(["= ? 2026-02-05 10:00 > 2026-02-15 15:00"]);
+    expect(short("Aangekomen in Rotterdam op 5 feb 2026. In droogdok van 5 tot 15 feb 2026.")).toEqual(STAY);
+    expect(short("Vakantie van 5 tot 15 feb 2026")).toEqual([]);
+  });
+  it("takes the port from the line above", () => {
+    expect(short("Rotterdam\n5-2-2026 - 15-2-2026\n\nRiga (droogdok)\n18-2-2026 - 22-2-2026")).toEqual([...STAY, "= Riga 2026-02-18 > 2026-02-22"]);
+    expect(short("Rotterdam\nHamburg\n6-3-2026 - 8-3-2026")).toEqual([]);
+  });
   it("puts turned around dates right", () => {
     expect(short("Rotterdam 15-02-2026 - 05-02-2026")).toEqual(STAY);
   });
@@ -170,4 +179,11 @@ it("stays quick with a long text", () => {
   const start = performance.now();
   read(line.repeat(500));
   expect(performance.now() - start).toBeLessThan(2000);
+});
+
+it("reads the example shown in the window, in every language", async () => {
+  for (const code of ["nl", "en", "de", "es", "fr", "tl"]) {
+    const dictionary = Object.values(await import(`../../i18n/${code}.ts`)).find((x) => typeof x === "object" && x !== null && "voyages" in x) as typeof import("../../i18n/nl").nl;
+    expect(short(dictionary.voyages.fromText.placeholder), code).toEqual(["= Rotterdam 2026-02-05 > 2026-02-15", "Rotterdam 2026-02-16 08:00 > Hamburg 2026-02-18"]);
+  }
 });
