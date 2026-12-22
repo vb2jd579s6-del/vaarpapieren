@@ -21,6 +21,8 @@ versienummer niet verhogen zonder dat de gebruiker erom vraagt.
   zeemijl, lading en notities. De port stay volgt vanzelf uit aankomst en volgend vertrek.
 - **Wereldkaart:** alles grijs, met een cirkel satellietbeeld rond elke bezochte haven. Drie
   hoogtes: wereld, continent en haven. Wereld en continent werken altijd offline.
+- **Geen goed beeld van dichtbij:** dan een getekende kaart, in de stijl van de kaartweergave van
+  Google Maps. Een bezochte haven licht dus altijd op, met satellietbeeld of met de getekende kaart.
 - **Havens:** kiezen uit een ingebouwde lijst; een onbekende haven kan als vrije tekst en staat dan
   niet op de kaart.
 - **Havenfoto:** scherpe foto, pas opgehaald na een klik en daarna lokaal bewaard.
@@ -52,13 +54,24 @@ formulier. Het tabblad Reizen komt in 1.5.
 - [x] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender. Een haven
       wordt bewaard met nummer én naam, omdat havens een nummer of code kunnen delen. Klopt de
       vertrekhaven niet met de vorige aankomst, dan meldt de app dat er een reis ontbreekt.
+- Voorstel kaartmateriaal (uitgezocht 22 december 2026, nog niets gedownload):
+      land en meren uit Natural Earth 1:50m (publiek domein, samen 0,7 MB); satellietbeeld uit NASA
+      Blue Marble 21600x10800 (2 km per pixel, 27 MB, vrij met vermelding "NASA Earth Observatory"),
+      verkleind meegeleverd zodat wereld en continent offline werken.
 - [ ] Grijze wereldkaart met satellietcirkels op wereld- en continenthoogte; licentie en
       app-grootte controleren.
 - [ ] Statistieken: havens, landen, zeemijlen, dagen op zee en in de haven, langste overtocht.
 - [ ] Export en import, teksten in zes talen, alle controles.
 
 ## 1.6 — haven van dichtbij
-- [ ] Bron voor scherpe havenfoto's kiezen: licentie, kosten, kwaliteit en privacy.
+- Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:
+      Nederland: PDOK-luchtfoto, 5 tot 8 cm (CC BY 4.0). Elders: Sentinel-2, 10 m per pixel, als
+      losse opnames (vrij, "Contains modified Copernicus Sentinel data [jaar]") of als wolkenvrije
+      EOxCloudless 2016 (CC BY 4.0; latere jaren niet, die zijn niet-commercieel). Getekende kaart:
+      OpenFreeMap / OpenStreetMap, bewaren mag tot 3000 tegels en 50 MB per keer, met eigen
+      User-Agent en bronvermelding; wie het inbouwt moet 18 zijn. Niet: Esri en Google.
+- [ ] Definitieve keuze van de bronnen, ook kwaliteit en privacy (de bron ziet welke haven).
+- [ ] Getekende kaart waar het satellietbeeld te grof wordt of ontbreekt.
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
