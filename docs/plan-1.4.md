@@ -81,7 +81,7 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
 - [x] Tekst lezen: havens, datums, tijden, duur en afstand, in zes talen (`voyageText.ts`), met tests.
 - [x] Venster "Uit tekst": voorstellen tonen, aanpassen en goedkeuren.
 - [x] Teksten in zes talen, alle controles.
-- [ ] Uitbrengen, als de gebruiker daarom vraagt.
+- [x] Uitgebracht als 1.5.2 op 22 december 2026.
 
 ## 1.6 — haven van dichtbij
 - [x] Definitieve keuze van de bronnen, door de gebruiker goedgekeurd op 22 december 2026. Alle drie
