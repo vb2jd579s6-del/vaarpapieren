@@ -6,13 +6,14 @@ import { longDate } from "../lib/dateText";
 import { listClasses } from "../lib/db/classes";
 import { getDb } from "../lib/db/connection";
 import { listSeaService, setPlannedSignOff } from "../lib/db/seaService";
-import { getInternshipGoal } from "../lib/db/settings";
+import { getInternshipGoal, getInternshipPeriod } from "../lib/db/settings";
 import { listVersions } from "../lib/db/versions";
 import { formatDate, todayIso } from "../lib/domain/dates";
-import { internshipStatus, type InternshipStatus } from "../lib/domain/internship";
+import { internshipStatus, type InternshipPeriod, type InternshipStatus } from "../lib/domain/internship";
 import { buildOverview, type OverviewItem } from "../lib/domain/overview";
 import { summarizeSeaTime, type SeaService } from "../lib/domain/seaTime";
 import { expiryText } from "../lib/expiryText";
+import { noGoalDateText, vesselDaysText } from "../lib/internshipText";
 
 const EXPIRING_SHOWN = 5;
 
@@ -39,8 +40,8 @@ function Scale({ days, goal }: { days: number; goal: number }) {
   );
 }
 
-function Countdown({ status, today }: { status: InternshipStatus; today: string }) {
-  const { days, goal, goalDate, missing, period } = status;
+function Countdown({ status, today, onCareer }: { status: InternshipStatus; today: string; onCareer: () => void }) {
+  const { days, goal, goalDate, missing, period, internship, vessels } = status;
   return (
     <>
       <p className="readout">
@@ -60,8 +61,16 @@ function Countdown({ status, today }: { status: InternshipStatus; today: string 
           </div>
         </dl>
       ) : (
-        <p>{t.start.needPeriod(missing)}</p>
+        <p>{noGoalDateText(status, today)}</p>
       )}
+      {internship ? (
+        <p className="muted">{t.start.internshipPeriod(longDate(internship.from), longDate(internship.to))}</p>
+      ) : (
+        <button className="btn btn-small" onClick={onCareer}>
+          {t.start.setInternship}
+        </button>
+      )}
+      {vessels.length > 1 && <p className="muted">{vesselDaysText(vessels)}</p>}
       {period && <p className="muted">{period.sign_on > today ? t.start.startsOn(period.vessel_name, longDate(period.sign_on)) : t.seaTime.aboardNow(period.vessel_name)}</p>}
     </>
   );
@@ -69,24 +78,30 @@ function Countdown({ status, today }: { status: InternshipStatus; today: string 
 
 /** The page the app opens on: internship days, the calendar and the documents that expire first. */
 export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
-  const [data, setData] = useState<{ services: SeaService[]; documents: OverviewItem[]; goal: number } | null>(null);
+  const [data, setData] = useState<{ services: SeaService[]; documents: OverviewItem[]; goal: number; internship: InternshipPeriod | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayIso();
 
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [services, classes, versions, goal] = await Promise.all([listSeaService(db), listClasses(db), listVersions(db), getInternshipGoal(db)]);
-      setData({ services, documents: buildOverview(classes, versions, todayIso()), goal });
+      const [services, classes, versions, goal, internship] = await Promise.all([
+        listSeaService(db),
+        listClasses(db),
+        listVersions(db),
+        getInternshipGoal(db),
+        getInternshipPeriod(db),
+      ]);
+      setData({ services, documents: buildOverview(classes, versions, todayIso()), goal, internship });
     } catch (err) {
       setError(String(err));
     }
   }, []);
   useEffect(() => void reload(), [reload]);
 
-  const status = useMemo(() => (data ? internshipStatus(data.services, data.goal, today) : null), [data, today]);
+  const status = useMemo(() => (data ? internshipStatus(data.services, data.goal, today, data.internship) : null), [data, today]);
   const expectedEnd = useCallback(
-    (s: SeaService) => s.planned_sign_off ?? (s.id === status?.period?.id ? status.goalDate : null),
+    (s: SeaService) => s.planned_sign_off ?? (s.id === status?.period?.id ? status.goalDate ?? status.internship?.to ?? null : null),
     [status],
   );
   const expiries = useMemo(() => {
@@ -115,7 +130,7 @@ export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
     <div className="start">
       <section className="start-readout">
         {status ? (
-          <Countdown status={status} today={today} />
+          <Countdown status={status} today={today} onCareer={onCareer} />
         ) : (
           <>
             <p className="readout">

@@ -475,6 +475,8 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 
 .goal-row { display: flex; align-items: center; gap: 10px; }
 .goal-row .input { width: 84px; }
+.internship-period { flex-wrap: wrap; }
+.internship-period .input { width: 124px; }
 
 @media (max-width: 860px) {
   .start { grid-template-columns: minmax(0, 1fr); }

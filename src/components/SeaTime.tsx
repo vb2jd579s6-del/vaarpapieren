@@ -4,11 +4,11 @@ import { getDb } from "../lib/db/connection";
 import { addSeaService, deleteSeaService, listSeaService, updateSeaService, type SeaServiceInput } from "../lib/db/seaService";
 import { formatDate, parseDisplayDate, todayIso } from "../lib/domain/dates";
 import { REVALIDATION_DAYS, serviceDays, sortServices, summarizeSeaTime, VESSEL_TYPES, type SeaService, type VesselType } from "../lib/domain/seaTime";
-import { longDate } from "../lib/dateText";
-import { getInternshipGoal, setSetting, SETTING_KEYS } from "../lib/db/settings";
-import { DEFAULT_INTERNSHIP_GOAL, internshipStatus, isInternshipGoal } from "../lib/domain/internship";
+import { getInternshipGoal, getInternshipPeriod, setSetting, SETTING_KEYS } from "../lib/db/settings";
+import { countsForInternship, DEFAULT_INTERNSHIP_GOAL, formatInternshipPeriod, internshipStatus, type InternshipPeriod } from "../lib/domain/internship";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Field } from "./FormFields";
+import { InternshipGoal } from "./InternshipGoal";
 import { Modal } from "./Modal";
 
 interface ServiceForm {
@@ -84,16 +84,15 @@ export function SeaTime() {
   const [deleting, setDeleting] = useState<SeaService | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [goal, setGoal] = useState(DEFAULT_INTERNSHIP_GOAL);
-  /** The goal as typed; saved once it is a valid number. */
-  const [goalText, setGoalText] = useState(String(DEFAULT_INTERNSHIP_GOAL));
+  const [internship, setInternship] = useState<InternshipPeriod | null>(null);
 
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [list, savedGoal] = await Promise.all([listSeaService(db), getInternshipGoal(db)]);
+      const [list, savedGoal, savedPeriod] = await Promise.all([listSeaService(db), getInternshipGoal(db), getInternshipPeriod(db)]);
       setServices(sortServices(list));
       setGoal(savedGoal);
-      setGoalText(String(savedGoal));
+      setInternship(savedPeriod);
     } catch (err) {
       setError(String(err));
     }
@@ -101,16 +100,12 @@ export function SeaTime() {
   useEffect(() => void reload(), [reload]);
 
   const today = todayIso();
-  const internship = useMemo(() => internshipStatus(services ?? [], goal, today), [services, goal, today]);
+  const status = useMemo(() => internshipStatus(services ?? [], goal, today, internship), [services, goal, today, internship]);
   const summary = useMemo(() => summarizeSeaTime(services ?? [], today), [services, today]);
 
-  const changeGoal = (text: string) => {
-    setGoalText(text);
-    const next = Number(text);
-    if (!isInternshipGoal(next)) return;
-    setGoal(next);
+  const saveSetting = (key: string, value: string) => {
     getDb()
-      .then((db) => setSetting(db, SETTING_KEYS.internshipGoal, String(next)))
+      .then((db) => setSetting(db, key, value))
       .catch((err) => setError(String(err)));
   };
 
@@ -155,33 +150,14 @@ export function SeaTime() {
         </div>
       </div>
 
-      {internship && (
-        <div className="fieldset revalidation">
-          <div className="goal-row">
-            <span className="field-label">{t.seaTime.internship.days}</span>
-            <span className="spacer" />
-            <label htmlFor="internship-goal">{t.seaTime.internship.goalField}</label>
-            <input
-              id="internship-goal"
-              className={`input${isInternshipGoal(Number(goalText)) ? "" : " input-error"}`}
-              inputMode="numeric"
-              value={goalText}
-              onChange={(e) => changeGoal(e.target.value)}
-              onBlur={() => setGoalText(String(goal))}
-            />
-          </div>
-          {!isInternshipGoal(Number(goalText)) && <span className="field-error">{t.seaTime.internship.goalInvalid}</span>}
-          <div className="progress" role="progressbar" aria-label={t.seaTime.internship.days} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal, internship.days)}>
-            <span style={{ width: `${Math.min(1, internship.days / goal) * 100}%` }} className={internship.missing === 0 ? "done" : undefined} />
-          </div>
-          <span className={internship.missing === 0 ? "expiry-valid" : "muted"}>
-            {t.seaTime.days(internship.days)}.{" "}
-            {internship.goalDate
-              ? `${internship.missing === 0 ? t.start.reachedOn : t.start.earliest}: ${longDate(internship.goalDate)}`
-              : t.start.needPeriod(internship.missing)}
-          </span>
-        </div>
-      )}
+      <InternshipGoal
+        goal={goal}
+        internship={internship}
+        status={status}
+        today={today}
+        onGoal={(next) => (setGoal(next), saveSetting(SETTING_KEYS.internshipGoal, String(next)))}
+        onInternship={(next) => (setInternship(next), saveSetting(SETTING_KEYS.internshipPeriod, formatInternshipPeriod(next)))}
+      />
 
       <div className="fieldset revalidation">
         <span className="field-label">{t.seaTime.revalidation}</span>
@@ -223,7 +199,7 @@ export function SeaTime() {
                   <div className="muted small">{[s.vessel_type && t.seaTime.types[s.vessel_type], s.imo_number && `IMO ${s.imo_number}`].filter(Boolean).join(" · ")}</div>
                 </td>
                 <td>
-                  {s.rank ?? "—"} {s.counts_for_internship === 1 && <span className="badge badge-no-expiry">{t.seaTime.internship.badge}</span>}
+                  {s.rank ?? "—"} {countsForInternship(s, internship) && <span className="badge badge-no-expiry">{t.seaTime.internship.badge}</span>}
                 </td>
                 <td>{formatDate(s.sign_on)}</td>
                 <td>{s.sign_off ? formatDate(s.sign_off) : <span className="badge badge-valid">{t.seaTime.today}</span>}</td>
@@ -341,10 +317,14 @@ export function SeaTime() {
               </Field>
             </div>
           )}
-          <label className="checkbox">
-            <input type="checkbox" checked={editing.form.counts} onChange={(e) => set({ counts: e.target.checked })} />
-            {t.seaTime.internship.counts}
-          </label>
+          {internship ? (
+            <p className="field-hint">{t.seaTime.internship.periodActive}</p>
+          ) : (
+            <label className="checkbox">
+              <input type="checkbox" checked={editing.form.counts} onChange={(e) => set({ counts: e.target.checked })} />
+              {t.seaTime.internship.counts}
+            </label>
+          )}
           <Field label={t.add.notes} optional>
             <textarea className="input" rows={2} value={editing.form.notes} onChange={(e) => set({ notes: e.target.value })} />
           </Field>
