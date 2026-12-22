@@ -8,10 +8,12 @@ import { getDb } from "../lib/db/connection";
 import { listSeaService, setPlannedSignOff } from "../lib/db/seaService";
 import { getInternshipGoal, getInternshipPeriod } from "../lib/db/settings";
 import { listVersions } from "../lib/db/versions";
+import { listVoyages } from "../lib/db/voyages";
 import { formatDate, todayIso } from "../lib/domain/dates";
 import { internshipStatus, type InternshipPeriod, type InternshipStatus } from "../lib/domain/internship";
 import { buildOverview, type OverviewItem } from "../lib/domain/overview";
 import { summarizeSeaTime, type SeaService } from "../lib/domain/seaTime";
+import { placeOn, portStays, type Voyage } from "../lib/domain/voyages";
 import { expiryText } from "../lib/expiryText";
 import { noGoalDateText, vesselDaysText } from "../lib/internshipText";
 
@@ -78,21 +80,22 @@ function Countdown({ status, today, onCareer }: { status: InternshipStatus; toda
 
 /** The page the app opens on: internship days, the calendar and the documents that expire first. */
 export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
-  const [data, setData] = useState<{ services: SeaService[]; documents: OverviewItem[]; goal: number; internship: InternshipPeriod | null } | null>(null);
+  const [data, setData] = useState<{ services: SeaService[]; documents: OverviewItem[]; goal: number; internship: InternshipPeriod | null; voyages: Voyage[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayIso();
 
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [services, classes, versions, goal, internship] = await Promise.all([
+      const [services, classes, versions, goal, internship, voyages] = await Promise.all([
         listSeaService(db),
         listClasses(db),
         listVersions(db),
         getInternshipGoal(db),
         getInternshipPeriod(db),
+        listVoyages(db),
       ]);
-      setData({ services, documents: buildOverview(classes, versions, todayIso()), goal, internship });
+      setData({ services, documents: buildOverview(classes, versions, todayIso()), goal, internship, voyages });
     } catch (err) {
       setError(String(err));
     }
@@ -104,6 +107,7 @@ export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
     (s: SeaService) => s.planned_sign_off ?? (s.id === status?.period?.id ? status.goalDate ?? status.internship?.to ?? null : null),
     [status],
   );
+  const stays = useMemo(() => (data ? portStays(data.voyages, data.services) : []), [data]);
   const expiries = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const { current, documentClass } of data?.documents ?? []) {
@@ -124,6 +128,8 @@ export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
     }
   };
   const planned = data.services.find((s) => s.sign_off === null && s.planned_sign_off)?.planned_sign_off ?? null;
+  const { voyage, stay } = placeOn(data.voyages, stays, today, today);
+  const here = stay ? t.voyages.inPort(stay.port.name) : voyage ? `${t.start.calendar.atSea}: ${voyage.from_port} → ${voyage.to_port}` : null;
   const expiring = data.documents.filter((i) => i.daysLeft !== null).slice(0, EXPIRING_SHOWN);
 
   return (
@@ -143,6 +149,7 @@ export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
             </button>
           </>
         )}
+        {here && <p className="muted">{here}</p>}
         {status?.period && (
           <WhatIf
             key={status.period.id}
@@ -156,7 +163,16 @@ export function Start({ onCareer, onDocuments, onDocument }: StartProps) {
         )}
       </section>
 
-      <SeaCalendar services={data.services} today={today} expectedEnd={expectedEnd} goalDate={status?.goalDate ?? null} plannedDate={planned} expiries={expiries} />
+      <SeaCalendar
+        services={data.services}
+        voyages={data.voyages}
+        stays={stays}
+        today={today}
+        expectedEnd={expectedEnd}
+        goalDate={status?.goalDate ?? null}
+        plannedDate={planned}
+        expiries={expiries}
+      />
 
       <section className="start-documents">
         <header>

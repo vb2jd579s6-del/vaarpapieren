@@ -8,6 +8,7 @@ import { createTestDb } from "./testDb";
 import type { Db } from "./types";
 import { createVersion, listVersions, type NewVersion } from "./versions";
 import { addVessel, deleteVessel, listVessels, updateVessel } from "./vessels";
+import { addVoyage, deleteVoyage, listVoyages, updateVoyage } from "./voyages";
 import { parseExport, replaceWithImport } from "../transfer";
 
 const version = (class_id: number, issue_date: string, expiry_date: string | null = null): NewVersion => ({
@@ -127,6 +128,26 @@ describe("sea service", () => {
     await expect(deleteVessel(db, other)).rejects.toThrow(); // still in use
     await deleteVessel(db, example);
     expect((await listVessels(db)).map((v) => v.name)).toEqual(["MV Renamed"]);
+  });
+});
+
+describe("voyages", () => {
+  it("adds, lists newest first, updates and deletes them, and keeps their vessel", async () => {
+    const db = createTestDb();
+    const vessel = await addVessel(db, { name: "MV Example", vessel_type: null, imo_number: null });
+    const base = {
+      vessel_id: vessel, from_port: "Rotterdam", from_port_id: 31140, to_port: "Hamburg", to_port_id: null, departure_date: "2026-11-01", departure_time: null,
+      arrival_date: null, arrival_time: null, distance_nm: null, cargo: null, notes: null,
+    };
+    const a = await addVoyage(db, base);
+    await addVoyage(db, { ...base, departure_date: "2026-11-05" });
+    expect((await listVoyages(db)).map((v) => v.departure_date)).toEqual(["2026-11-05", "2026-11-01"]);
+    await updateVoyage(db, a, { ...base, arrival_date: "2026-11-02", arrival_time: "14:00", distance_nm: 305.5 });
+    expect((await listVoyages(db))[1]).toMatchObject({ id: a, vessel_name: "MV Example", arrival_date: "2026-11-02", arrival_time: "14:00", distance_nm: 305.5 });
+    await expect(addVoyage(db, { ...base, arrival_date: "2026-10-01" })).rejects.toThrow();
+    await expect(deleteVessel(db, vessel)).rejects.toThrow();
+    await deleteVoyage(db, a);
+    expect(await listVoyages(db)).toHaveLength(1);
   });
 });
 

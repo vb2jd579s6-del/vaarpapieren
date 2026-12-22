@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { getDb } from "../lib/db/connection";
 import { listSeaService } from "../lib/db/seaService";
 import { addVessel, deleteVessel, listVessels, updateVessel } from "../lib/db/vessels";
+import { listVoyages } from "../lib/db/voyages";
 import { todayIso } from "../lib/domain/dates";
 import { daysInWindow, type SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
@@ -12,7 +13,7 @@ import { EMPTY_VESSEL, VesselFields, vesselFormFrom, vesselInput, type VesselFor
 
 /** The vessels the user sailed on, with the days aboard each. */
 export function Vessels() {
-  const [data, setData] = useState<{ vessels: Vessel[]; services: SeaService[] } | null>(null);
+  const [data, setData] = useState<{ vessels: Vessel[]; services: SeaService[]; sailed: Set<number> } | null>(null);
   const [editing, setEditing] = useState<{ id: number | null; form: VesselForm } | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
   const [deleting, setDeleting] = useState<Vessel | null>(null);
@@ -21,8 +22,8 @@ export function Vessels() {
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [vessels, services] = await Promise.all([listVessels(db), listSeaService(db)]);
-      setData({ vessels, services });
+      const [vessels, services, voyages] = await Promise.all([listVessels(db), listSeaService(db), listVoyages(db)]);
+      setData({ vessels, services, sailed: new Set(voyages.map((v) => v.vessel_id)) });
     } catch (err) {
       setError(String(err));
     }
@@ -79,6 +80,7 @@ export function Vessels() {
           <tbody>
             {data.vessels.map((v) => {
               const services = data.services.filter((s) => s.vessel_id === v.id);
+              const inUse = services.length > 0 || data.sailed.has(v.id);
               return (
                 <tr key={v.id}>
                   <td>
@@ -94,8 +96,8 @@ export function Vessels() {
                       </button>
                       <button
                         className="btn btn-small btn-danger-quiet"
-                        disabled={services.length > 0}
-                        title={services.length > 0 ? t.vessels.inUse : undefined}
+                        disabled={inUse}
+                        title={inUse ? t.vessels.inUse : undefined}
                         onClick={() => setDeleting(v)}
                       >
                         {t.actions.delete}

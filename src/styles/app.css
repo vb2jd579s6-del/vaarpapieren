@@ -378,6 +378,25 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .sea-time .toolbar { margin: 0; }
 
+/* Voyages: passages as cards on a course line, with the port stays between them */
+.voyage-list { list-style: none; margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.voyage-list::before { content: ""; position: absolute; left: 6px; top: 14px; bottom: 14px; width: 2px; background: var(--border); }
+.voyage-list li { position: relative; }
+.voyage-list li::before { content: ""; position: absolute; left: -21px; top: 20px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--bg); }
+.voyage { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 24px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.voyage-main { flex: 1; min-width: 14em; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.voyage-route { font-size: 17px; font-weight: 600; }
+.voyage-route span { color: var(--course); }
+.port-stay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 6px 16px; font-size: 14px; }
+.port-stay strong { font-weight: 600; }
+.voyage-list .port-stay::before { top: 11px; width: 8px; height: 8px; left: -19px; background: var(--bg); border: 2px solid var(--accent); }
+.date-time { display: grid; grid-template-columns: 1fr 84px; gap: 8px; }
+.port-field { position: relative; }
+.port-options { position: absolute; z-index: 2; top: 64px; left: 0; right: 0; max-height: 260px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.port-options li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; }
+.port-options li[aria-selected="true"] { background: var(--border); }
+.port-options .muted { text-align: right; font-size: 13px; }
+
 /* Career: requirements */
 .requirements { display: flex; flex-direction: column; gap: 12px; }
 .requirements > p { margin: 0; }
@@ -444,6 +463,8 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .cal-day > .cal-mark { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; hyphens: auto; }
 .cal-day.done, .cal-year .done, .cal-legend .done { background: #2a676c; }
 .cal-day.expected, .cal-year .expected, .cal-legend .expected { background: #163b42; }
+/* In port: moored along a quay, the lighter line below. */
+.cal-day.in-port, .cal-dots .in-port, .cal-legend .in-port { border-bottom: 3px solid var(--accent); }
 .cal-vessel { color: #b9d8d8; }
 .cal-mark { font-weight: 600; }
 .cal-mark.expires { color: var(--warning); }
