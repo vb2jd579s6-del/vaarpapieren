@@ -191,5 +191,17 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       2026 getest in een losse testversie van de Mac-app: exporteren, gegevens wissen, importeren, en
       alles was precies terug. Op Windows is 1.6 nog niet getest.
 
-## 2.0 — afronden
+## 2.0 — alles in Rust, en afronden
+Besluit van de gebruiker (22 december 2026): voor 2.0 wordt de app herschreven in Rust, zodat de grote
+release sneller en beter is en meer biedt dan alleen opgeloste fouten. Nog niet begonnen; pas starten
+als de gebruiker erom vraagt.
+- [ ] Vooraf meten waar de app nu traag is (starten, wereldbol, lange vaarroutes, geheugen), op Mac en
+      Windows, zodat 2.0 aantoonbaar sneller is.
+- [ ] Vooraf kiezen, met de gebruiker: ook de schermen in Rust (en met welke bibliotheek), of eerst al
+      het rekenwerk. Proef met één scherm: ziet het er even goed uit, en werken zes talen,
+      toetsenbord, schermlezer en Windows?
+- [ ] Rekenwerk naar Rust, per onderdeel, met de bestaande tests als maatstaf: vaarroutes, reizen uit
+      tekst, statistieken, PDF's, database.
+- [ ] Wereldbol en detailkaart tekenen in Rust.
+- [ ] Bestaande gegevens en exports blijven werken; bijwerken gaat via "Zoek naar updates".
 - [ ] Fouten en onderdelen die nog niet goed werken, verzameld uit 1.4 t/m 1.6.
