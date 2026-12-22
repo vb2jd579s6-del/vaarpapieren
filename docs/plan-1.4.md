@@ -190,6 +190,8 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       niet mee, dat staat ook bij de knop; bij een import blijven ze op de computer staan. Op 22 december
       2026 getest in een losse testversie van de Mac-app: exporteren, gegevens wissen, importeren, en
       alles was precies terug. Op Windows is 1.6 nog niet getest.
+- [x] Uitgebracht als 1.6.1 op 22 december 2026 (1.6.0 is nooit verschenen: een routetest was op Windows te
+      traag). Op Windows gebouwd, nog niet uitgeprobeerd.
 
 ## 2.0 — alles in Rust, en afronden
 Besluit van de gebruiker (22 december 2026): voor 2.0 wordt de app herschreven in Rust, zodat de grote
