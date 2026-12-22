@@ -33,7 +33,7 @@ const MOVE_MS = 700;
 const KEY_STEP = 12;
 
 /** The lit circle around a port, as an angle on the globe; it grows with the zoom, from a coin to a coast. */
-const reachOf = (radius: number) => Math.min(90, 14 + radius / 19) / radius;
+const reachOf = (radius: number) => Math.min(45, 7 + radius / 38) / radius;
 
 /** A port with a map lights up as far as the map goes, once that is larger. */
 const litReach = (place: Place, radius: number) => (place.mapped ? Math.max(MAP_REACH, reachOf(radius)) : reachOf(radius));
