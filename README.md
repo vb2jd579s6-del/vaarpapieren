@@ -1,5 +1,5 @@
 VaarpapierenDesktop-app om maritieme documenten en certificaten bij te houden: STCW-certificaten, vaarbevoegdheid, zeevaartmedische keuring, monsterboek, paspoort en dergelijke. Per document zie je wanneer het is afgegeven en wanneer het verloopt. Als een vervaldatum dichtbij komt, krijg je een melding in het meldingencentrum van macOS of Windows, ook als het venster dicht is.
-Volledig offline: geen accounts, geen servers, geen externe API’s.
+Werkt offline: geen accounts en geen eigen servers. De app gebruikt alleen internet als je er zelf op een knop voor klikt: om een update te zoeken (GitHub) of om de detailkaart van een haven te downloaden (OpenFreeMap, met gegevens van OpenStreetMap). Die kaart werkt daarna zonder internet.
 Gegevens staan lokaal. Bestanden worden als kopie in de app-datamap bewaard.
 Oude versies blijven altijd bewaard. De app verwijdert nooit iets automatisch.
 InstallerenDownload de nieuwste versie via de releases.macOS

@@ -100,7 +100,14 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
 - **Voorwaarde van de gebruiker:** de app haalt nooit vanzelf iets op, ook niet als je op een haven
   klikt. Alleen de knop rechtsboven op de wereldbol downloadt de detailkaart. Daarna staat die op de
   computer en werkt hij zonder internet.
-- [ ] Getekende kaart waar het satellietbeeld te grof wordt of ontbreekt.
+- [x] Getekende kaart waar het satellietbeeld te grof wordt. Kies een haven en klik rechtsboven op
+      "Detailkaart downloaden"; daarna heet die knop "Van dichtbij bekijken". De kaart loopt tot
+      15 km rond de haven (alle gebouwen tot 6 km), inzoomen kan tot 1 m per pixel. Zonder
+      detailkaart zoomt de bol niet verder in dan het satellietbeeld, zoals voorheen.
+      Per haven ongeveer 2 tot 15 MB, in de map `port-maps` naast de database. De kaarten zitten niet
+      in de export: op een andere computer download je ze opnieuw. Ophalen en bewaren:
+      `src-tauri/src/port_map.rs`; tegels en ligging: `portMap.ts`; tekenen: `drawPortMap.ts`.
+      Op 22 december 2026 getest in de voorbeeldweergave en in een losse testversie van de app.
 - [ ] Foto ophalen na een klik en lokaal bewaren.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
