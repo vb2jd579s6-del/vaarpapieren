@@ -202,6 +202,11 @@ als de gebruiker erom vraagt.
       toetsenbord, schermlezer en Windows?
 - [ ] Rekenwerk naar Rust, per onderdeel, met de bestaande tests als maatstaf: vaarroutes, reizen uit
       tekst, statistieken, PDF's, database.
-- [ ] Wereldbol en detailkaart tekenen in Rust.
+- [ ] Besluit van de gebruiker (22 december 2026): alles wat getekend wordt, gaat via de grafische kaart,
+      rechtstreeks aangestuurd vanuit Rust (`wgpu`: Metal op de Mac, DirectX 12 op Windows). Kustlijnen,
+      kaarten, foto's en routes gaan één keer naar de grafische kaart; draaien, zoomen en de bolvorm
+      rekent die zelf uit. De processor tekent niets en rekent niet per beeldje aan punten.
+- [ ] Alleen tekenen als er iets verandert, zodat de accu niet leegloopt. Op een computer zonder bruikbare
+      grafische kaart moet de app nog wel openen.
 - [ ] Bestaande gegevens en exports blijven werken; bijwerken gaat via "Zoek naar updates".
 - [ ] Fouten en onderdelen die nog niet goed werken, verzameld uit 1.4 t/m 1.6.
