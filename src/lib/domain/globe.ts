@@ -23,8 +23,8 @@ export interface LatLon {
 export const MAX_RADIUS = 3400;
 /** As close as a port with a downloaded map can be seen: 1 metre per pixel. */
 export const PORT_RADIUS = 6_371_000;
-/** Within this angle of such a port one may look around freely: 15 km, as far as its map goes. */
-const PORT_REACH = 15 / 6371;
+/** How far a map goes on both sides of the water of a port: 4 km, as an angle on the globe. */
+export const MAP_REACH = 4 / 6371;
 /** The radius on the continent height. */
 export const CONTINENT_RADIUS = 1900;
 /** Tilting further would turn the globe upside down. */
@@ -36,21 +36,22 @@ export const wholeRadius = ({ width, height }: Size) => Math.max(80, Math.min(wi
 const wrap = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
 /**
- * How far one can zoom in here. `mapped` are the ports with a downloaded map: further in than the
- * satellite image, one of them has to stay in the window, as there is nothing to see elsewhere.
+ * How far one can zoom in here. `mapped` are the places with a downloaded map around them: further in
+ * than the satellite image, one of them has to stay in the window, as there is nothing to see elsewhere.
  */
 export function maxRadius(place: LatLon, size: Size, mapped: readonly LatLon[]): number {
   let radius = MAX_RADIUS;
-  for (const port of mapped) {
-    const away = distance(place, port);
-    radius = Math.max(radius, away <= PORT_REACH ? PORT_RADIUS : Math.min(PORT_RADIUS, Math.min(size.width, size.height) / 2 / away));
+  for (const other of mapped) {
+    const away = distance(place, other);
+    radius = Math.max(radius, away <= MAP_REACH ? PORT_RADIUS : Math.min(PORT_RADIUS, Math.min(size.width, size.height) / 2 / away));
   }
   return radius;
 }
 
 export function limitView(view: View, size: Size, mapped: readonly LatLon[] = []): View {
   const place = { lat: Math.max(-MAX_LAT, Math.min(MAX_LAT, view.lat)), lon: wrap(view.lon) };
-  return { ...place, radius: Math.min(maxRadius(place, size, mapped), Math.max(wholeRadius(size), view.radius)) };
+  const radius = Math.max(wholeRadius(size), view.radius);
+  return { ...place, radius: radius <= MAX_RADIUS ? radius : Math.min(maxRadius(place, size, mapped), radius) };
 }
 
 /** Moves the middle, and stops where the zoom would have to change (see maxRadius). */

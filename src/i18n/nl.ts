@@ -398,6 +398,11 @@ export const nl = {
       chooseFirst: "Klik eerst op een haven",
       downloadFailed: "De detailkaart is niet gedownload. Controleer je internetverbinding en probeer het opnieuw.",
       closeUp: "Van dichtbij bekijken",
+      preparing: "Kaart voorbereiden…",
+      fairway: "Met vaarweg naar zee",
+      fairwayHint: "Haalt ook de kaart op van het water tussen deze haven en open zee, zoals een rivier of zeearm.",
+      showFairway: "Hele vaarweg bekijken",
+      noFairway: "Er is geen vaarweg van deze haven naar open zee gevonden.",
     },
     stats: {
       title: "Statistieken",

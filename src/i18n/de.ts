@@ -399,6 +399,11 @@ export const de: Messages = {
       chooseFirst: "Klicke zuerst auf einen Hafen",
       downloadFailed: "Die Detailkarte wurde nicht geladen. Prüfe deine Internetverbindung und versuche es erneut.",
       closeUp: "Aus der Nähe ansehen",
+      preparing: "Karte wird vorbereitet…",
+      fairway: "Mit Fahrwasser zur See",
+      fairwayHint: "Lädt auch die Karte des Wassers zwischen diesem Hafen und der offenen See, etwa eines Flusses oder einer Mündung.",
+      showFairway: "Ganzes Fahrwasser ansehen",
+      noFairway: "Es wurde kein Weg von diesem Hafen zur offenen See gefunden.",
     },
     stats: {
       title: "Statistik",

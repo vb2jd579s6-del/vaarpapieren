@@ -399,6 +399,11 @@ export const tl: Messages = {
       chooseFirst: "Mag-click muna ng daungan",
       downloadFailed: "Hindi na-download ang detalyadong mapa. Suriin ang iyong internet connection at subukan muli.",
       closeUp: "Tingnan nang malapitan",
+      preparing: "Inihahanda ang mapa…",
+      fairway: "Kasama ang daan patungong dagat",
+      fairwayHint: "Kinukuha rin ang mapa ng tubig sa pagitan ng daungang ito at ng malawak na dagat, gaya ng ilog o bunganga nito.",
+      showFairway: "Tingnan ang buong daan",
+      noFairway: "Walang nakitang daan mula sa daungang ito patungong malawak na dagat.",
     },
     stats: {
       title: "Estadistika",

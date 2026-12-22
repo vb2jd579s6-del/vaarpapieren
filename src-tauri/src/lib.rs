@@ -378,6 +378,7 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
+        .manage(port_map::Downloads::default())
         .invoke_handler(tauri::generate_handler![
             files::import_document_file,
             files::open_document_file,
@@ -397,7 +398,9 @@ pub fn run() {
             transfer::read_import,
             transfer::finish_import,
             transfer::save_file,
-            port_map::download_port_map,
+            port_map::fetch_map_tiles,
+            port_map::save_port_map,
+            port_map::cancel_port_map,
             port_map::read_port_map,
             port_map::list_port_maps
         ])

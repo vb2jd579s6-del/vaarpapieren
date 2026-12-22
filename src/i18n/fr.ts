@@ -399,6 +399,11 @@ export const fr: Messages = {
       chooseFirst: "Cliquez d’abord sur un port",
       downloadFailed: "La carte détaillée n’a pas été téléchargée. Vérifiez votre connexion Internet et réessayez.",
       closeUp: "Voir de près",
+      preparing: "Préparation de la carte…",
+      fairway: "Avec la voie vers la mer",
+      fairwayHint: "Récupère aussi la carte des eaux entre ce port et la pleine mer, comme un fleuve ou un estuaire.",
+      showFairway: "Voir toute la voie",
+      noFairway: "Aucune voie de ce port vers la pleine mer n’a été trouvée.",
     },
     stats: {
       title: "Statistiques",

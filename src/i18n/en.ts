@@ -399,6 +399,11 @@ export const en: Messages = {
       chooseFirst: "Click a port first",
       downloadFailed: "The detailed map was not downloaded. Check your internet connection and try again.",
       closeUp: "View close up",
+      preparing: "Preparing the map…",
+      fairway: "With the way to sea",
+      fairwayHint: "Also gets the map of the water between this port and the open sea, such as a river or estuary.",
+      showFairway: "View the whole way",
+      noFairway: "No way from this port to the open sea was found.",
     },
     stats: {
       title: "Statistics",
