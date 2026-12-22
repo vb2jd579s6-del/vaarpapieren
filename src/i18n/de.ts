@@ -12,6 +12,11 @@ export const de: Messages = {
     wrong: "Dieser Code stimmt nicht.",
     error: "Aktivierung fehlgeschlagen.",
   },
+  startError: {
+    title: "Deine Daten konnten nicht geöffnet werden",
+    text: "Es wurde nichts gelöscht: Deine Dokumente und Daten sind noch auf diesem Computer. Starte die App neu. Wenn diese Meldung wieder erscheint, bewahre den Text unten auf.",
+    restart: "Neu starten",
+  },
   lock: {
     title: "Vaarpapieren ist gesperrt",
     hint: "Mit Touch ID oder deinem Passwort entsperren.",
@@ -192,7 +197,7 @@ export const de: Messages = {
     installError: "Aktualisierung fehlgeschlagen.",
     updatesHint: "Die App sucht nur nach Updates, wenn du diese Taste drückst. Deine Dokumente bleiben bei einem Update erhalten.",
     transferSection: "Daten übertragen",
-    transferHint: "Übertrage alle Dokumente, Dateien und Einstellungen auf einen anderen Computer, Mac oder Windows. Hier exportieren und die Datei auf dem anderen Computer importieren. Die Aktivierung wird nicht übertragen.",
+    transferHint: "Übertrage alle Dokumente, Dateien, Seefahrtzeiten, Reisen und Einstellungen auf einen anderen Computer, Mac oder Windows. Hier exportieren und die Datei auf dem anderen Computer importieren. Die Aktivierung wird nicht übertragen.",
     exportData: "Exportieren …",
     importData: "Importieren …",
     exporting: "Exportieren …",
@@ -201,7 +206,7 @@ export const de: Messages = {
     exportDone: (path: string) => `Gespeichert: ${path}`,
     importTitle: "Daten importieren?",
     importConfirm: (documents: number, date: string) =>
-      `Diese Datei enthält ${documents === 1 ? "1 Dokument" : `${documents} Dokumente`} (exportiert am ${date}). Alle aktuellen Dokumente, Dateien und Einstellungen auf diesem Computer werden ersetzt. Vorher wird automatisch eine Sicherung erstellt.`,
+      `Diese Datei enthält ${documents === 1 ? "1 Dokument" : `${documents} Dokumente`} (exportiert am ${date}). Alle aktuellen Dokumente, Dateien, Seefahrtzeiten, Reisen und Einstellungen auf diesem Computer werden ersetzt. Vorher wird automatisch eine Sicherung erstellt.`,
     importReplace: "Ersetzen und importieren",
     importDoneTitle: "Importiert",
     importDone: (documents: number, backup: string) =>

@@ -10,6 +10,11 @@ export const nl = {
     wrong: "Deze code klopt niet.",
     error: "Activeren is mislukt.",
   },
+  startError: {
+    title: "Je gegevens konden niet worden geopend",
+    text: "Er is niets gewist: je documenten en gegevens staan nog op deze computer. Herstart de app. Blijft deze melding komen, bewaar dan de tekst hieronder.",
+    restart: "Opnieuw starten",
+  },
   lock: {
     title: "Vaarpapieren is vergrendeld",
     hint: "Ontgrendel met Touch ID of je wachtwoord.",
@@ -190,7 +195,7 @@ export const nl = {
     installError: "Bijwerken is mislukt.",
     updatesHint: "De app zoekt alleen naar updates als je op deze knop drukt. Je documenten blijven bij een update gewoon staan.",
     transferSection: "Gegevens overzetten",
-    transferHint: "Zet al je documenten, bestanden en instellingen over naar een andere computer, Mac of Windows. Exporteer hier, en importeer het bestand op de andere computer. De activatie gaat niet mee.",
+    transferHint: "Zet al je documenten, bestanden, vaartijd, reizen en instellingen over naar een andere computer, Mac of Windows. Exporteer hier, en importeer het bestand op de andere computer. De activatie gaat niet mee.",
     exportData: "Exporteren…",
     importData: "Importeren…",
     exporting: "Exporteren…",
@@ -199,7 +204,7 @@ export const nl = {
     exportDone: (path: string) => `Opgeslagen: ${path}`,
     importTitle: "Gegevens importeren?",
     importConfirm: (documents: number, date: string) =>
-      `Dit bestand bevat ${documents === 1 ? "1 document" : `${documents} documenten`} (geëxporteerd op ${date}). Al je huidige documenten, bestanden en instellingen op deze computer worden vervangen. Er wordt eerst automatisch een back-up van gemaakt.`,
+      `Dit bestand bevat ${documents === 1 ? "1 document" : `${documents} documenten`} (geëxporteerd op ${date}). Al je huidige documenten, bestanden, vaartijd, reizen en instellingen op deze computer worden vervangen. Er wordt eerst automatisch een back-up van gemaakt.`,
     importReplace: "Vervangen en importeren",
     importDoneTitle: "Geïmporteerd",
     importDone: (documents: number, backup: string) =>

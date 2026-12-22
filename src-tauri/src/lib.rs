@@ -441,3 +441,54 @@ pub fn run() {
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::migrations;
+    use sqlx::{Connection, Row, SqliteConnection, raw_sql};
+
+    /// Data as version 1.4.0 leaves it: the same vessel written in two ways, two vessels sharing a
+    /// name, and a period without an IMO number.
+    const DATA_1_4: &str = "
+        INSERT INTO sea_service (id, vessel_name, vessel_type, imo_number, sign_on, sign_off, counts_for_internship, planned_sign_off) VALUES
+          (1, 'MV Noordzee', 'container', '9123456', '2026-10-21', NULL, 1, '2027-01-31'),
+          (2, 'mv noordzee ', NULL, NULL, '2026-08-01', '2026-09-15', 1, NULL),
+          (3, 'MT Dubbel', 'tanker', '9000001', '2025-01-01', '2025-02-01', 0, NULL),
+          (4, 'MT Dubbel', 'gas', '9000002', '2025-03-01', '2025-04-01', 0, NULL),
+          (5, 'Zonder Nummer', NULL, '', '2024-03-01', '2024-04-01', 0, NULL);";
+
+    /// The tests in TypeScript use the SQLite of Node, which is newer and accepts more.
+    #[test]
+    fn migrates_data_of_1_4_with_the_sqlite_of_the_app() {
+        tauri::async_runtime::block_on(async {
+            let mut db = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+            for migration in migrations() {
+                if migration.version == 5 {
+                    raw_sql(DATA_1_4).execute(&mut db).await.unwrap();
+                }
+                if let Err(err) = raw_sql(migration.sql).execute(&mut db).await {
+                    panic!("migration {}: {err}", migration.version);
+                }
+            }
+            let rows = raw_sql(
+                "SELECT s.id || ' ' || v.name || ' ' || coalesce(v.imo_number, '-') || ' ' || coalesce(v.vessel_type, '-') || ' ' || s.counts_for_internship || ' ' || coalesce(s.planned_sign_off, '-')
+                 FROM sea_service s JOIN vessel v ON v.id = s.vessel_id ORDER BY s.id",
+            )
+            .fetch_all(&mut db)
+            .await
+            .unwrap();
+            let rows: Vec<String> = rows.iter().map(|row| row.get(0)).collect();
+            assert_eq!(
+                rows,
+                [
+                    "1 MV Noordzee 9123456 container 1 2027-01-31",
+                    "2 MV Noordzee 9123456 container 1 -",
+                    "3 MT Dubbel 9000001 tanker 0 -",
+                    "4 MT Dubbel 9000002 gas 0 -",
+                    "5 Zonder Nummer - - 0 -",
+                ]
+            );
+            assert!(raw_sql("PRAGMA foreign_key_check").fetch_all(&mut db).await.unwrap().is_empty());
+        });
+    }
+}

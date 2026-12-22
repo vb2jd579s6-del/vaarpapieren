@@ -12,6 +12,11 @@ export const fr: Messages = {
     wrong: "Ce code n'est pas correct.",
     error: "L'activation a échoué.",
   },
+  startError: {
+    title: "Vos données n'ont pas pu être ouvertes",
+    text: "Rien n'a été supprimé : vos documents et données sont toujours sur cet ordinateur. Redémarrez l'application. Si ce message revient, conservez le texte ci-dessous.",
+    restart: "Redémarrer",
+  },
   lock: {
     title: "Vaarpapieren est verrouillé",
     hint: "Déverrouillez avec Touch ID ou votre mot de passe.",
@@ -27,7 +32,7 @@ export const fr: Messages = {
     toGo: "Restant",
     reached: "Objectif atteint",
     startsOn: (vessel: string, date: string) => `Vous embarquez sur ${vessel} le ${date}.`,
-    needPeriod: (n: number) => `Encore ${n} ${n === 1 ? "jour" : "jours"} nécessaires. Ajoutez votre prochaine période à bord pour voir la date.`,
+    needPeriod: (n: number) => `Encore ${n} ${n === 1 ? "jour nécessaire" : "jours nécessaires"}. Ajoutez votre prochaine période à bord pour voir la date.`,
     internshipPeriod: (from: string, to: string) => `Stage : du ${from} au ${to}`,
     setInternship: "Indiquer les dates du stage",
     shortAtEnd: (date: string, days: number, n: number) => `Le ${date}, à la fin de votre stage, vous aurez ${days} ${days === 1 ? "jour" : "jours"} de stage : il en manquera ${n}.`,
@@ -192,7 +197,7 @@ export const fr: Messages = {
     installError: "La mise à jour a échoué.",
     updatesHint: "L'app ne recherche des mises à jour que lorsque vous appuyez sur ce bouton. Vos documents sont conservés lors d'une mise à jour.",
     transferSection: "Transférer les données",
-    transferHint: "Transférez tous vos documents, fichiers et réglages vers un autre ordinateur, Mac ou Windows. Exportez ici, puis importez le fichier sur l'autre ordinateur. L'activation n'est pas transférée.",
+    transferHint: "Transférez tous vos documents, fichiers, périodes à bord, voyages et réglages vers un autre ordinateur, Mac ou Windows. Exportez ici, puis importez le fichier sur l'autre ordinateur. L'activation n'est pas transférée.",
     exportData: "Exporter…",
     importData: "Importer…",
     exporting: "Exportation…",
@@ -201,7 +206,7 @@ export const fr: Messages = {
     exportDone: (path: string) => `Enregistré : ${path}`,
     importTitle: "Importer les données ?",
     importConfirm: (documents: number, date: string) =>
-      `Ce fichier contient ${documents === 1 ? "1 document" : `${documents} documents`} (exporté le ${date}). Tous les documents, fichiers et réglages actuels de cet ordinateur seront remplacés. Une sauvegarde est d'abord faite automatiquement.`,
+      `Ce fichier contient ${documents === 1 ? "1 document" : `${documents} documents`} (exporté le ${date}). Tous les documents, fichiers, périodes à bord, voyages et réglages actuels de cet ordinateur seront remplacés. Une sauvegarde est d'abord faite automatiquement.`,
     importReplace: "Remplacer et importer",
     importDoneTitle: "Importé",
     importDone: (documents: number, backup: string) =>
