@@ -19,7 +19,7 @@ const TILE_PIXELS = 512;
 /** Close to the port with every building, further out a little coarser: keeps the download small. */
 const FINE_REACH: Record<number, number> = { 13: 10 / EARTH_KM, 14: 6 / EARTH_KM };
 /** Far away the lit circle has a size in pixels (see reachOf in Globe.tsx): this part of a tile. */
-const LIT_PART = 90 / TILE_PIXELS;
+const LIT_PART = 45 / TILE_PIXELS;
 
 export interface Tile {
   z: number;
