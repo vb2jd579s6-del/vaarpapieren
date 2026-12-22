@@ -294,6 +294,18 @@ export const fr: Messages = {
     filter: "PDF",
   },
   career: { seaTime: "Temps de navigation", requirements: "Exigences par fonction" },
+  vessels: {
+    title: "Navires",
+    intro: "Les navires sur lesquels vous avez navigué. Une modification ici s'applique à toutes vos périodes sur ce navire.",
+    add: "Ajouter un navire",
+    edit: "Modifier le navire",
+    name: "Nom du navire",
+    other: "Ajouter un autre navire…",
+    empty: "Aucun navire pour l'instant. Ils apparaîtront ici quand vous ajouterez une période à bord.",
+    inUse: "Des périodes à bord sont encore liées à ce navire.",
+    deleteTitle: "Supprimer le navire ?",
+    deleteMessage: (vessel: string) => `${vessel} sera supprimé de votre liste.`,
+  },
   seaTime: {
     title: "Temps de navigation",
     intro: "Suivez vos périodes à bord. Les jours passés sur deux navires à la fois comptent une fois.",

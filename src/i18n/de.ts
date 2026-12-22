@@ -294,6 +294,18 @@ export const de: Messages = {
     filter: "PDF",
   },
   career: { seaTime: "Seefahrtzeit", requirements: "Anforderungen je Funktion" },
+  vessels: {
+    title: "Schiffe",
+    intro: "Die Schiffe, auf denen du gefahren bist. Eine Änderung hier gilt für alle deine Zeiträume auf diesem Schiff.",
+    add: "Schiff hinzufügen",
+    edit: "Schiff bearbeiten",
+    name: "Name des Schiffs",
+    other: "Anderes Schiff hinzufügen…",
+    empty: "Noch keine Schiffe. Sie erscheinen hier, wenn du einen Zeitraum an Bord hinzufügst.",
+    inUse: "Zu diesem Schiff gehören noch Zeiträume an Bord.",
+    deleteTitle: "Schiff löschen?",
+    deleteMessage: (vessel: string) => `${vessel} wird aus deiner Liste gelöscht.`,
+  },
   seaTime: {
     title: "Seefahrtzeit",
     intro: "Erfasse deine Zeiten an Bord. Tage auf zwei Schiffen gleichzeitig zählen einmal.",

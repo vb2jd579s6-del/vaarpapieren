@@ -5,6 +5,8 @@ export type VesselType = (typeof VESSEL_TYPES)[number];
 
 export interface SeaService {
   id: number;
+  vessel_id: number;
+  /** Name, type and IMO number come from the vessel. */
   vessel_name: string;
   vessel_type: VesselType | null;
   imo_number: string | null;

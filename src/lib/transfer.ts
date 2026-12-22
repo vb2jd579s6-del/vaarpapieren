@@ -1,11 +1,13 @@
 import { listClasses } from "./db/classes";
 import { listFiles } from "./db/documentFiles";
 import { listNotificationLog, type NotificationLogRow } from "./db/notificationLog";
-import { listSeaService } from "./db/seaService";
+import type { StoredSeaService } from "./db/seaService";
 import { SETTING_KEYS } from "./db/settings";
 import type { Db } from "./db/types";
+import { listVessels } from "./db/vessels";
 import { VESSEL_TYPES, type SeaService } from "./domain/seaTime";
 import { CATEGORIES, type DocumentClass, type DocumentFile } from "./domain/types";
+import { findVessel, type Vessel } from "./domain/vessels";
 
 /**
  * Everything needed to move the documents and settings to another computer, Mac or Windows:
@@ -22,7 +24,9 @@ export interface ExportManifest {
   files: DocumentFile[];
   notificationLog: NotificationLogRow[];
   /** Since format version 2; missing (empty) in version 1 exports. */
-  seaService: SeaService[];
+  seaService: StoredSeaService[];
+  /** Since format version 4; before, each period carried the details of its vessel. */
+  vessels: Vessel[];
   settings: Record<string, string>;
 }
 
@@ -39,8 +43,8 @@ export interface ExportedVersion {
 }
 
 export const FORMAT = "vaarpapieren-export";
-/** 2: adds seaService. 3: adds its internship fields. Older files stay importable. */
-export const FORMAT_VERSION = 3;
+/** 2: adds seaService. 3: adds its internship fields. 4: adds vessels. Older files stay importable. */
+export const FORMAT_VERSION = 4;
 export const EXPORT_EXTENSION = "vaarpapieren";
 
 /** Settings that move along; activation stays with the computer. */
@@ -57,7 +61,7 @@ const TRANSFERRED_SETTINGS: string[] = [
 ];
 
 export async function buildExport(db: Db, appVersion: string, now = new Date()): Promise<ExportManifest> {
-  const [classes, versions, files, notificationLog, settingRows, seaService] = await Promise.all([
+  const [classes, versions, files, notificationLog, settingRows, seaService, vessels] = await Promise.all([
     listClasses(db),
     db.select<ExportedVersion[]>(
       `SELECT id, class_id, issuing_authority, document_number, issue_date, expiry_date, notes, created_at, updated_at
@@ -66,7 +70,8 @@ export async function buildExport(db: Db, appVersion: string, now = new Date()):
     listFiles(db),
     listNotificationLog(db),
     db.select<{ key: string; value: string }[]>("SELECT key, value FROM setting"),
-    listSeaService(db),
+    db.select<StoredSeaService[]>("SELECT * FROM sea_service ORDER BY id"),
+    listVessels(db),
   ]);
   const settings = Object.fromEntries(settingRows.filter((r) => TRANSFERRED_SETTINGS.includes(r.key)).map((r) => [r.key, r.value]));
   return {
@@ -79,6 +84,7 @@ export async function buildExport(db: Db, appVersion: string, now = new Date()):
     files,
     notificationLog,
     seaService,
+    vessels,
     settings,
   };
 }
@@ -91,6 +97,24 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const isStrOrNull = (v: unknown) => v === null || isStr(v);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STORED_PATH = /^files\/[^/\\]+$/;
+
+/** Gives the periods of an export before version 4 a vessel list, as migration 0005 does. */
+function splitVessels(services: SeaService[]): { vessels: Vessel[]; seaService: StoredSeaService[] } {
+  const vessels: Vessel[] = [];
+  // Those with an IMO number first, so periods without one can join them; newest first, for the type.
+  const order = [...services].sort((a, b) => Number(!a.imo_number) - Number(!b.imo_number) || (a.sign_on < b.sign_on ? 1 : -1));
+  const ids = new Map<number, number>();
+  for (const s of order) {
+    let vessel = findVessel(vessels, s.vessel_name, s.imo_number);
+    if (!vessel) {
+      vessel = { id: vessels.length + 1, name: s.vessel_name.trim(), vessel_type: null, imo_number: s.imo_number?.trim() || null, created_at: s.created_at, updated_at: s.updated_at };
+      vessels.push(vessel);
+    }
+    vessel.vessel_type ??= s.vessel_type;
+    ids.set(s.id, vessel.id);
+  }
+  return { vessels, seaService: services.map(({ vessel_name: _n, vessel_type: _t, imo_number: _i, ...rest }) => ({ ...rest, vessel_id: ids.get(rest.id)! })) };
+}
 
 /**
  * Checks an export completely before anything is replaced: shape, ids, references between
@@ -152,6 +176,17 @@ export function parseExport(text: string): ExportManifest {
   for (const value of Object.values(d.settings as object)) if (!isStr(value)) fail("invalid setting");
   if (d.seaService === undefined) d.seaService = [];
   if (!Array.isArray(d.seaService)) fail("invalid sea service");
+  const ownVessels = (d.formatVersion as number) >= 4;
+  const vesselIds = new Set<number>();
+  const validVessel = (v: Record<string, unknown>, name: unknown) =>
+    isStr(name) && (v.vessel_type === null || VESSEL_TYPES.includes(v.vessel_type as never)) && isStrOrNull(v.imo_number);
+  if (ownVessels) {
+    if (!Array.isArray(d.vessels)) fail("missing vessels");
+    for (const v of d.vessels as unknown[]) {
+      if (!isObject(v) || !isInt(v.id) || !validVessel(v, v.name)) fail("invalid vessel");
+      vesselIds.add((v as { id: number }).id);
+    }
+  }
   for (const s of d.seaService as unknown[]) {
     if (isObject(s) && (d.formatVersion as number) < 3) {
       s.counts_for_internship = s.sign_off === null ? 1 : 0; // as migration 0004 does
@@ -160,9 +195,7 @@ export function parseExport(text: string): ExportManifest {
     const ok =
       isObject(s) &&
       isInt(s.id) &&
-      isStr(s.vessel_name) &&
-      (s.vessel_type === null || VESSEL_TYPES.includes(s.vessel_type as never)) &&
-      isStrOrNull(s.imo_number) &&
+      (ownVessels ? isInt(s.vessel_id) && vesselIds.has(s.vessel_id) : validVessel(s, s.vessel_name)) &&
       isStrOrNull(s.rank) &&
       isStr(s.sign_on) &&
       ISO_DATE.test(s.sign_on as string) &&
@@ -172,6 +205,7 @@ export function parseExport(text: string): ExportManifest {
       (s.planned_sign_off === null || (isStr(s.planned_sign_off) && ISO_DATE.test(s.planned_sign_off as string)));
     if (!ok) fail("invalid sea service");
   }
+  if (!ownVessels) Object.assign(d, splitVessels(d.seaService as SeaService[]));
   return data as ExportManifest;
 }
 
@@ -182,6 +216,7 @@ export function parseExport(text: string): ExportManifest {
 export async function replaceWithImport(db: Db, m: ExportManifest): Promise<void> {
   await db.execute("DELETE FROM notification_log");
   await db.execute("DELETE FROM sea_service");
+  await db.execute("DELETE FROM vessel");
   await db.execute("DELETE FROM document_file");
   await db.execute("DELETE FROM document_version");
   await db.execute("DELETE FROM document_class");
@@ -206,11 +241,16 @@ export async function replaceWithImport(db: Db, m: ExportManifest): Promise<void
   for (const n of m.notificationLog) {
     await db.execute("INSERT INTO notification_log (version_id, threshold_days, sent_at) VALUES ($1, $2, $3)", [n.version_id, n.threshold_days, n.sent_at]);
   }
+  for (const v of m.vessels) {
+    await db.execute("INSERT INTO vessel (id, name, vessel_type, imo_number, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)", [
+      v.id, v.name, v.vessel_type, v.imo_number, v.created_at, v.updated_at,
+    ]);
+  }
   for (const s of m.seaService) {
     await db.execute(
-      `INSERT INTO sea_service (id, vessel_name, vessel_type, imo_number, rank, sign_on, sign_off, notes, created_at, updated_at, counts_for_internship, planned_sign_off)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [s.id, s.vessel_name, s.vessel_type, s.imo_number, s.rank, s.sign_on, s.sign_off, s.notes, s.created_at, s.updated_at, s.counts_for_internship, s.planned_sign_off],
+      `INSERT INTO sea_service (id, vessel_id, rank, sign_on, sign_off, notes, created_at, updated_at, counts_for_internship, planned_sign_off)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [s.id, s.vessel_id, s.rank, s.sign_on, s.sign_off, s.notes, s.created_at, s.updated_at, s.counts_for_internship, s.planned_sign_off],
     );
   }
   for (const [key, value] of Object.entries(m.settings)) {

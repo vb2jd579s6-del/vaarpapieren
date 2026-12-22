@@ -294,6 +294,18 @@ export const es: Messages = {
     filter: "PDF",
   },
   career: { seaTime: "Tiempo de embarque", requirements: "Requisitos por puesto" },
+  vessels: {
+    title: "Buques",
+    intro: "Los buques en los que has navegado. Un cambio aquí se aplica a todos tus periodos en ese buque.",
+    add: "Añadir buque",
+    edit: "Editar buque",
+    name: "Nombre del buque",
+    other: "Añadir otro buque…",
+    empty: "Aún no hay buques. Aparecerán aquí al añadir un periodo a bordo.",
+    inUse: "Este buque aún tiene periodos a bordo.",
+    deleteTitle: "¿Eliminar buque?",
+    deleteMessage: (vessel: string) => `${vessel} se eliminará de tu lista.`,
+  },
   seaTime: {
     title: "Tiempo de embarque",
     intro: "Registra tus periodos a bordo. Los días a bordo de dos buques a la vez cuentan una vez.",

@@ -5,7 +5,7 @@ import type { OverviewItem } from "./overview";
 import type { SeaService } from "./seaTime";
 
 const s = (id: number, on: string, off: string | null, counts = 1, planned: string | null = null): SeaService => ({
-  id, vessel_name: `Ship ${id}`, vessel_type: null, imo_number: null, rank: null, sign_on: on, sign_off: off, notes: null,
+  id, vessel_id: id, vessel_name: `Ship ${id}`, vessel_type: null, imo_number: null, rank: null, sign_on: on, sign_off: off, notes: null,
   counts_for_internship: counts, planned_sign_off: planned, created_at: "", updated_at: "",
 });
 const TODAY = "2026-12-22";

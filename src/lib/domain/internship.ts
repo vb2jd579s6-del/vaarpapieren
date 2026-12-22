@@ -79,8 +79,8 @@ export function internshipStatus(services: SeaService[], goal: number, today: st
   const own = counted(services, internship).sort((a, b) => (a.sign_on < b.sign_on ? -1 : 1));
   if (own.length === 0 && !internship) return null;
   const days = internshipDaysOn(own, today, internship);
-  const byVessel = new Map<string, SeaService[]>();
-  for (const s of own) byVessel.set(s.vessel_name, [...(byVessel.get(s.vessel_name) ?? []), s]);
+  const byVessel = new Map<number, SeaService[]>();
+  for (const s of own) byVessel.set(s.vessel_id, [...(byVessel.get(s.vessel_id) ?? []), s]);
   return {
     goal,
     days,
@@ -89,7 +89,7 @@ export function internshipStatus(services: SeaService[], goal: number, today: st
     period: own.filter((s) => s.sign_off === null).pop() ?? null,
     internship,
     daysAtEnd: internship && internshipDaysOn(own, internship.to, internship),
-    vessels: [...byVessel].map(([name, list]): [string, number] => [name, internshipDaysOn(list, today, internship)]).filter(([, d]) => d > 0),
+    vessels: [...byVessel.values()].map((list): [string, number] => [list[0].vessel_name, internshipDaysOn(list, today, internship)]).filter(([, d]) => d > 0),
   };
 }
 

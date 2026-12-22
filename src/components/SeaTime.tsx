@@ -2,19 +2,22 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t } from "../i18n";
 import { getDb } from "../lib/db/connection";
 import { addSeaService, deleteSeaService, listSeaService, updateSeaService, type SeaServiceInput } from "../lib/db/seaService";
+import { addVessel, listVessels } from "../lib/db/vessels";
+import { findVessel, type Vessel } from "../lib/domain/vessels";
 import { formatDate, parseDisplayDate, todayIso } from "../lib/domain/dates";
-import { REVALIDATION_DAYS, serviceDays, sortServices, summarizeSeaTime, VESSEL_TYPES, type SeaService, type VesselType } from "../lib/domain/seaTime";
+import { REVALIDATION_DAYS, serviceDays, sortServices, summarizeSeaTime, type SeaService } from "../lib/domain/seaTime";
 import { getInternshipGoal, getInternshipPeriod, setSetting, SETTING_KEYS } from "../lib/db/settings";
 import { countsForInternship, DEFAULT_INTERNSHIP_GOAL, formatInternshipPeriod, internshipStatus, type InternshipPeriod } from "../lib/domain/internship";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Field } from "./FormFields";
 import { InternshipGoal } from "./InternshipGoal";
 import { Modal } from "./Modal";
+import { EMPTY_VESSEL, VesselFields, vesselInput, type VesselForm } from "./VesselFields";
 
 interface ServiceForm {
-  vessel: string;
-  type: VesselType | "";
-  imo: string;
+  /** Null for a vessel that is not in the list yet; its details are in `newVessel`. */
+  vesselId: number | null;
+  newVessel: VesselForm;
   rank: string;
   signOn: string;
   signOff: string;
@@ -24,12 +27,11 @@ interface ServiceForm {
   notes: string;
 }
 
-const EMPTY: ServiceForm = { vessel: "", type: "", imo: "", rank: "", signOn: "", signOff: "", aboard: false, planned: "", counts: false, notes: "" };
+const EMPTY: ServiceForm = { vesselId: null, newVessel: EMPTY_VESSEL, rank: "", signOn: "", signOff: "", aboard: false, planned: "", counts: false, notes: "" };
 
 const formFrom = (s: SeaService): ServiceForm => ({
-  vessel: s.vessel_name,
-  type: s.vessel_type ?? "",
-  imo: s.imo_number ?? "",
+  vesselId: s.vessel_id,
+  newVessel: EMPTY_VESSEL,
   rank: s.rank ?? "",
   signOn: formatDate(s.sign_on),
   signOff: formatDate(s.sign_off),
@@ -41,9 +43,9 @@ const formFrom = (s: SeaService): ServiceForm => ({
 
 type Errors = Partial<Record<"vessel" | "signOn" | "signOff" | "planned", string>>;
 
-function validate(f: ServiceForm): { errors: Errors; input: SeaServiceInput | null } {
+function validate(f: ServiceForm): { errors: Errors; input: Omit<SeaServiceInput, "vessel_id"> | null } {
   const errors: Errors = {};
-  if (!f.vessel.trim()) errors.vessel = t.seaTime.vesselRequired;
+  if (f.vesselId === null && !vesselInput(f.newVessel)) errors.vessel = t.seaTime.vesselRequired;
   const on = parseDisplayDate(f.signOn);
   if (!f.signOn.trim()) errors.signOn = t.seaTime.signOnRequired;
   else if (!on) errors.signOn = t.add.errors.invalidDate;
@@ -63,9 +65,6 @@ function validate(f: ServiceForm): { errors: Errors; input: SeaServiceInput | nu
   return {
     errors,
     input: {
-      vessel_name: f.vessel,
-      vessel_type: f.type || null,
-      imo_number: orNull(f.imo),
       rank: orNull(f.rank),
       sign_on: on,
       sign_off: off,
@@ -79,6 +78,7 @@ function validate(f: ServiceForm): { errors: Errors; input: SeaServiceInput | nu
 /** Periods aboard, the totals that count for revalidating a CoC, and the form to add or edit. */
 export function SeaTime() {
   const [services, setServices] = useState<SeaService[] | null>(null);
+  const [vessels, setVessels] = useState<Vessel[]>([]);
   const [editing, setEditing] = useState<{ id: number | null; form: ServiceForm } | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [deleting, setDeleting] = useState<SeaService | null>(null);
@@ -89,7 +89,8 @@ export function SeaTime() {
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [list, savedGoal, savedPeriod] = await Promise.all([listSeaService(db), getInternshipGoal(db), getInternshipPeriod(db)]);
+      const [list, vesselList, savedGoal, savedPeriod] = await Promise.all([listSeaService(db), listVessels(db), getInternshipGoal(db), getInternshipPeriod(db)]);
+      setVessels(vesselList);
       setServices(sortServices(list));
       setGoal(savedGoal);
       setInternship(savedPeriod);
@@ -116,8 +117,12 @@ export function SeaTime() {
     if (!input) return;
     try {
       const db = await getDb();
-      if (editing.id === null) await addSeaService(db, input);
-      else await updateSeaService(db, editing.id, input);
+      let vesselId = editing.form.vesselId;
+      const details = vesselInput(editing.form.newVessel);
+      if (vesselId === null && details) vesselId = findVessel(vessels, details.name, details.imo_number)?.id ?? (await addVessel(db, details));
+      if (vesselId === null) return;
+      if (editing.id === null) await addSeaService(db, { ...input, vessel_id: vesselId });
+      else await updateSeaService(db, editing.id, { ...input, vessel_id: vesselId });
       setEditing(null);
       await reload();
     } catch (err) {
@@ -172,7 +177,7 @@ export function SeaTime() {
 
       <div className="toolbar">
         <span className="spacer" />
-        <button className="btn btn-primary" onClick={() => (setErrors({}), setEditing({ id: null, form: { ...EMPTY, counts: services[0]?.counts_for_internship === 1 } }))}>
+        <button className="btn btn-primary" onClick={() => (setErrors({}), setEditing({ id: null, form: { ...EMPTY, vesselId: services[0]?.vessel_id ?? vessels[0]?.id ?? null, counts: services[0]?.counts_for_internship === 1 } }))}>
           {t.seaTime.add}
         </button>
       </div>
@@ -269,29 +274,28 @@ export function SeaTime() {
             </>
           }
         >
-          <div className="row">
-            <Field label={t.seaTime.vessel} error={errors.vessel}>
-              <input className="input" placeholder={t.seaTime.vesselPlaceholder} value={editing.form.vessel} onChange={(e) => set({ vessel: e.target.value })} autoFocus />
-            </Field>
-            <Field label={t.seaTime.vesselType} optional>
-              <select className="input" value={editing.form.type} onChange={(e) => set({ type: e.target.value as VesselType | "" })}>
-                <option value="">{t.seaTime.chooseType}</option>
-                {VESSEL_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t.seaTime.types[type]}
+          {vessels.length > 0 && (
+            <Field label={t.seaTime.vessel}>
+              <select className="input" value={editing.form.vesselId ?? ""} onChange={(e) => set({ vesselId: e.target.value ? Number(e.target.value) : null })}>
+                {vessels.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.imo_number ? `${v.name} (IMO ${v.imo_number})` : v.name}
                   </option>
                 ))}
+                <option value="">{t.vessels.other}</option>
               </select>
             </Field>
-          </div>
-          <div className="row">
-            <Field label={t.seaTime.rank} optional>
-              <input className="input" placeholder={t.seaTime.rankPlaceholder} value={editing.form.rank} onChange={(e) => set({ rank: e.target.value })} />
-            </Field>
-            <Field label={t.seaTime.imo} optional>
-              <input className="input" inputMode="numeric" value={editing.form.imo} onChange={(e) => set({ imo: e.target.value })} />
-            </Field>
-          </div>
+          )}
+          {editing.form.vesselId === null && (
+            <VesselFields
+              value={editing.form.newVessel}
+              error={errors.vessel}
+              onChange={(patch) => setEditing((e) => (e ? { ...e, form: { ...e.form, newVessel: { ...e.form.newVessel, ...patch } } } : e))}
+            />
+          )}
+          <Field label={t.seaTime.rank} optional>
+            <input className="input" placeholder={t.seaTime.rankPlaceholder} value={editing.form.rank} onChange={(e) => set({ rank: e.target.value })} />
+          </Field>
           <div className="row">
             <Field label={t.seaTime.signOn} error={errors.signOn}>
               <input className="input" placeholder={t.add.datePlaceholder} value={editing.form.signOn} onChange={(e) => set({ signOn: e.target.value })} />
