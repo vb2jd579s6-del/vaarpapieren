@@ -13,10 +13,12 @@ interface InternshipGoalProps {
   today: string;
   onGoal: (goal: number) => void;
   onInternship: (period: InternshipPeriod | null) => void;
+  /** Asked for the PDF of the internship. */
+  onReport: () => void;
 }
 
 /** The internship: its goal in days, its first and last day, and how far along it is. */
-export function InternshipGoal({ goal, internship, status, today, onGoal, onInternship }: InternshipGoalProps) {
+export function InternshipGoal({ goal, internship, status, today, onGoal, onInternship, onReport }: InternshipGoalProps) {
   const i = t.seaTime.internship;
   /** As typed; passed on once valid. */
   const [goalText, setGoalText] = useState(String(goal));
@@ -89,6 +91,13 @@ export function InternshipGoal({ goal, internship, status, today, onGoal, onInte
             {status.goalDate ? `${status.missing === 0 ? t.start.reachedOn : t.start.earliest}: ${longDate(status.goalDate)}` : noGoalDateText(status, today)}
           </span>
           {status.vessels.length > 0 && <span className="muted">{vesselDaysText(status.vessels)}</span>}
+          {status.days > 0 && (
+            <div>
+              <button className="btn btn-small" onClick={onReport}>
+                {t.internshipReport.button}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>

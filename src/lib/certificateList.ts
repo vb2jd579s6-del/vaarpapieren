@@ -1,8 +1,9 @@
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts, type PDFPage } from "pdf-lib";
 import type { Messages } from "../i18n/nl";
 import { formatDate } from "./domain/dates";
 import { statusGroup, type OverviewItem } from "./domain/overview";
 import { CATEGORIES } from "./domain/types";
+import { A4, fit, INK, LINE, MARGIN, MUTED, safe, TEAL } from "./pdfPage";
 
 export interface CertificateListOptions {
   /** Printed under the title; optional. */
@@ -13,11 +14,6 @@ export interface CertificateListOptions {
   now?: Date;
 }
 
-const A4: [number, number] = [595.28, 841.89];
-const MARGIN = 48;
-const TEAL = rgb(0.04, 0.29, 0.31);
-const MUTED = rgb(0.36, 0.44, 0.45);
-const LINE = rgb(0.83, 0.87, 0.87);
 const STATUS_COLOURS = {
   valid: rgb(0.12, 0.54, 0.3),
   warning: rgb(0.71, 0.4, 0.04),
@@ -25,16 +21,6 @@ const STATUS_COLOURS = {
   expired: rgb(0.42, 0.46, 0.47),
   "no-expiry": rgb(0.36, 0.44, 0.45),
 } as const;
-
-/** The standard PDF fonts only cover Latin-1 (WinAnsi); replace anything else. */
-const safe = (text: string) => text.replace(/[^\x20-\x7E -ÿ–—‘’“”…€]/g, "?");
-
-function fit(text: string, font: PDFFont, size: number, width: number): string {
-  let s = safe(text);
-  if (font.widthOfTextAtSize(s, size) <= width) return s;
-  while (s.length > 1 && font.widthOfTextAtSize(`${s}…`, size) > width) s = s.slice(0, -1);
-  return `${s}…`;
-}
 
 /**
  * One-page-per-screenful list of the current version of every document, as a seafarer hands it
@@ -114,7 +100,7 @@ export async function buildCertificateList(items: OverviewItem[], t: Messages, o
     ];
     let x = MARGIN;
     cells.forEach((cell, i) => {
-      page.drawText(fit(cell.text, cell.font, 9, columns[i].width - 6), { x, y, size: 9, font: cell.font, color: cell.color ?? rgb(0.07, 0.16, 0.17) });
+      page.drawText(fit(cell.text, cell.font, 9, columns[i].width - 6), { x, y, size: 9, font: cell.font, color: cell.color ?? INK });
       x += columns[i].width;
     });
     page.drawLine({ start: { x: MARGIN, y: y - 8 }, end: { x: A4[0] - MARGIN, y: y - 8 }, thickness: 0.5, color: LINE });

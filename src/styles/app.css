@@ -168,6 +168,9 @@ textarea.input { resize: vertical; }
 .field-error { font-size: 13px; color: var(--critical); }
 .field.has-error .input { border-color: var(--critical); }
 .checkbox { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+/* A checkbox with a line of explanation under its text. */
+.option { display: flex; flex-direction: column; gap: 2px; }
+.option .field-hint { margin-left: 26px; }
 .file-picker { display: flex; align-items: center; gap: 10px; }
 .icon-btn.small { width: 26px; height: 26px; font-size: 13px; }
 .actions { display: flex; gap: 8px; padding-top: 4px; }
