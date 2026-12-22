@@ -8,7 +8,7 @@ export interface ScanInfo {
 }
 
 const MONTHS: Record<string, number> = {};
-const MONTH_NAMES: [number, string[]][] = [
+export const MONTH_NAMES: [number, string[]][] = [
   [1, ["jan", "january", "januari", "januar", "jänner", "janvier", "janv", "enero", "ene"]],
   [2, ["feb", "february", "februari", "februar", "février", "fevrier", "févr", "fevr", "febrero"]],
   [3, ["mar", "march", "maart", "mrt", "märz", "marz", "mars", "marzo"]],

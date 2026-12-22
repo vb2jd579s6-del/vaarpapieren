@@ -73,6 +73,15 @@ formulier. Het tabblad Reizen komt in 1.5.
       wordt bewaard als reis van 0 zeemijl naar dezelfde haven, dus zonder migratie, en telt als
       haventijd. Uitgebracht als 1.5.1 op 22 december 2026.
 
+## Reizen uit tekst (op verzoek, na 1.5.1)
+Notities of een stuk scheepsjournaal plakken; de app haalt er overtochten en verblijven uit. Alles
+gebeurt op de computer zelf, met vaste regels. Er wordt niets opgeslagen voordat de gebruiker de
+voorstellen heeft gezien en goedgekeurd. Bij twijfel (jaar, haven met dezelfde naam) staat een
+voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
+- [x] Tekst lezen: havens, datums, tijden, duur en afstand, in zes talen (`voyageText.ts`), met tests.
+- [ ] Venster "Uit tekst": voorstellen tonen, aanpassen en goedkeuren.
+- [ ] Teksten in zes talen, alle controles.
+
 ## 1.6 — haven van dichtbij
 - Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:
       Nederland: PDOK-luchtfoto, 5 tot 8 cm (CC BY 4.0). Elders: Sentinel-2, 10 m per pixel, als
