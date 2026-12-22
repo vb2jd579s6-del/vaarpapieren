@@ -473,6 +473,7 @@ button.preview-large:hover .preview-hint, button.preview-large:focus-visible .pr
 .ship-handle { fill: var(--course); stroke: #ffffff; stroke-width: 2; pointer-events: auto; cursor: grab; }
 .ship-route { fill: none; stroke: var(--course); stroke-width: 2; stroke-dasharray: 5 5; }
 .ship-number { fill: #ffffff; stroke: #10201f; stroke-width: 3; paint-order: stroke; font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.map-plan-note { flex-basis: 100%; font-size: 13px; font-weight: 400; text-align: right; }
 .map-plan-buttons { display: flex; gap: 8px; }
 .port-maps { list-style: none; margin: 0; padding: 0; }
 .port-maps li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }

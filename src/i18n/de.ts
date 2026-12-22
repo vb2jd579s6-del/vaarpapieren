@@ -455,6 +455,8 @@ export const de: Messages = {
       photoFairway: "Foto mit Fahrwasser zur See",
       photoHint: (source: string) => `Zeigt zuerst auf der Karte, wie groß das Gebiet und die Datei werden. Danach entscheidest du, ob du sie lädst. Das Foto kommt von ${source}; dort sind deine IP-Adresse und das abgefragte Gebiet sichtbar. Danach funktioniert das Foto ohne Internet.`,
       photoFailed: "Das Foto wurde nicht geladen. Prüfe deine Internetverbindung und versuche es erneut.",
+      photoCoarse: "Außerhalb der Niederlande ist das Foto ein Satellitenbild: gut für den Überblick. Aus der Nähe siehst du die Detailkarte.",
+      photoTooClose: "Aus dieser Nähe ist das Foto zu unscharf. Klicke, um herauszuzoomen, bis es scharf ist.",
       noPhoto: "Von diesem Hafen ist kein Foto verfügbar.",
       photoCredit: "Foto",
       showMap: "Karte zeigen",

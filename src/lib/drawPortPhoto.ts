@@ -1,8 +1,9 @@
 /** Draws the photo of a port over its drawn map. */
 
+import { metresPerPixel } from "./domain/berths";
 import { project, type LatLon, type Size, type View } from "./domain/globe";
 import { areaPoints, flatPoint, flatten, nearestTo, tileKey, tilesInView } from "./domain/portMap";
-import { PHOTO_KINDS, PHOTO_PIXELS, type PhotoArea } from "./domain/portPhoto";
+import { PHOTO_KINDS, PHOTO_PIXELS, photoStrength, type PhotoArea } from "./domain/portPhoto";
 import { hasPhotoTile, photoPicture } from "./photoTiles";
 
 /**
@@ -10,6 +11,8 @@ import { hasPhotoTile, photoPicture } from "./photoTiles";
  * pixels of the screen per pixel of the window. Where the photo has nothing, the map stays visible.
  */
 export function drawPortPhoto(ctx: CanvasRenderingContext2D, id: string, port: LatLon, area: PhotoArea, view: View, size: Size, dpr: number, onReady: () => void): void {
+  const strength = photoStrength(area.source, metresPerPixel(view));
+  if (strength === 0) return;
   const strip = [port, ...areaPoints(area)];
   const flat = flatten(view, nearestTo(view, strip));
   const { minZoom, maxZoom, reach } = PHOTO_KINDS[area.source];
@@ -25,6 +28,7 @@ export function drawPortPhoto(ctx: CanvasRenderingContext2D, id: string, port: L
   }
   ctx.save();
   ctx.clip(shape);
+  ctx.globalAlpha *= strength;
   for (const tile of tilesInView(flat, size, (key) => hasPhotoTile(id, key, onReady), zoom, minZoom)) {
     const picture = photoPicture(id, tileKey(tile));
     if (!picture) continue;

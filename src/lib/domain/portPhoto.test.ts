@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { distance, fromMercator } from "./globe";
 import { tileKey, type Tile } from "./portMap";
-import { fitTiles, PHOTO_KINDS, photoSource, photoTiles, readPhotoArea, samplePhoto, shoreline, writePhotoArea, type PhotoArea } from "./portPhoto";
+import { fitTiles, PHOTO_KINDS, photoSource, photoStrength, photoTiles, readPhotoArea, samplePhoto, shoreline, writePhotoArea, type PhotoArea } from "./portPhoto";
 
 const port = { lat: 53.18, lon: 5.41 };
 const area = (source: PhotoArea["source"], fairway: PhotoArea["fairway"] = null): PhotoArea => ({ harbour: [port], fairway, source });
@@ -24,6 +24,11 @@ describe("the photo of a port", () => {
   it("comes from PDOK in the Netherlands and from EOX elsewhere", () => {
     expect(photoSource("NL")).toBe("pdok");
     for (const country of ["BE", "DE", "GB", "BQ"]) expect(photoSource(country)).toBe("eox");
+  });
+
+  it("gives way to the drawn map where it would be a blur", () => {
+    expect([20, 5, 4, 3, 1].map((metres) => photoStrength("eox", metres))).toEqual([1, 1, 0.5, 0, 0]);
+    expect(photoStrength("pdok", 0.2)).toBe(1);
   });
 
   it("keeps what it covers, with its source", () => {
