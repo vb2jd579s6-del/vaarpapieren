@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { VoyageDialog } from "../components/VoyageDialog";
-import { WorldMap } from "../components/WorldMap";
+import { Globe } from "../components/Globe";
 import { language, t } from "../i18n";
 import { getDb } from "../lib/db/connection";
 import { listSeaService } from "../lib/db/seaService";
@@ -13,7 +13,7 @@ import type { Port } from "../lib/domain/ports";
 import type { SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
 import { missingVoyages, portStays, stayLength, type PortStay, type Voyage } from "../lib/domain/voyages";
-import { visitedPorts } from "../lib/domain/worldMap";
+import { visitedPorts } from "../lib/domain/visitedPorts";
 import { loadPorts } from "../lib/ports";
 
 type Entry = { start: string; voyage: Voyage; stay?: never } | { start: string; stay: PortStay; voyage?: never };
@@ -33,7 +33,7 @@ const when = (date: string | null, time: string | null) => [formatDate(date), ti
 
 export function Voyages({ onCareer }: { onCareer: () => void }) {
   const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[]; ports: Port[] } | null>(null);
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<"list" | "globe">("list");
   /** The voyage being edited, or null inside for a new one. */
   const [editing, setEditing] = useState<{ voyage: Voyage | null } | null>(null);
   const [deleting, setDeleting] = useState<Voyage | null>(null);
@@ -74,8 +74,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
               value={view}
               onChange={setView}
               segments={[
-                { id: "list", label: v.map.list },
-                { id: "map", label: v.map.map },
+                { id: "list", label: v.globe.list },
+                { id: "globe", label: v.globe.globe },
               ]}
             />
           )}
@@ -98,8 +98,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
         </>
       ) : voyages.length === 0 ? (
         <p className="muted">{v.empty}</p>
-      ) : view === "map" ? (
-        <WorldMap visited={visited} />
+      ) : view === "globe" ? (
+        <Globe visited={visited} />
       ) : (
         <ol className="voyage-list">
           {entries.map((e) => {

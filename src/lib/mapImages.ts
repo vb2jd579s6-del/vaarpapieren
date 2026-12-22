@@ -1,45 +1,20 @@
-/** The parts of the world map: coastlines and satellite tiles, made by scripts/build-map.py. */
+/** The parts of the globe: coastlines and satellite tiles, made by scripts/build-map.py. */
 
-/** One polygon with the box around it, to skip what is out of sight. */
-export interface Shape {
-  path: Path2D;
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
+import { toShape, type Shape } from "./domain/globe";
 
 export interface Land {
-  /** Width of the world in the units of the shapes. */
-  units: number;
   land: Shape[];
   lakes: Shape[];
 }
 
-function toShape(rings: number[][]): Shape {
-  const shape = { path: new Path2D(), left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
-  for (const ring of rings) {
-    let [x, y] = [0, 0];
-    for (let i = 0; i < ring.length; i += 2) {
-      x += ring[i];
-      y += ring[i + 1];
-      if (i === 0) shape.path.moveTo(x, y);
-      else shape.path.lineTo(x, y);
-      shape.left = Math.min(shape.left, x);
-      shape.right = Math.max(shape.right, x);
-      shape.top = Math.min(shape.top, y);
-      shape.bottom = Math.max(shape.bottom, y);
-    }
-    shape.path.closePath();
-  }
-  return shape;
-}
-
 let land: Promise<Land> | null = null;
 
-/** Read only once the map is opened. */
+/** Read only once the globe is opened. */
 export function loadLand(): Promise<Land> {
-  land ??= import("../assets/land.json").then((m) => ({ units: m.default.units, land: m.default.land.map(toShape), lakes: m.default.lakes.map(toShape) }));
+  land ??= import("../assets/land.json").then(({ default: { units, land, lakes } }) => ({
+    land: land.map((rings) => toShape(rings, units)),
+    lakes: lakes.map((rings) => toShape(rings, units)),
+  }));
   return land;
 }
 
