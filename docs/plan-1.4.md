@@ -68,7 +68,7 @@ formulier. Het tabblad Reizen komt in 1.5.
       schepenlijst mislukte op de SQLite in de app (3.46; de TypeScript-tests draaien op een nieuwere).
       Daarom test `cargo test` de migraties nu met dezelfde SQLite als de app. Mislukt een migratie
       toch, dan toont de app een melding in plaats van stil door te gaan.
-- [ ] Uitbrengen als 1.5.0, als de gebruiker daarom vraagt.
+- [x] Uitgebracht als 1.5.0 op 22 december 2026.
 
 ## 1.6 — haven van dichtbij
 - Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:
