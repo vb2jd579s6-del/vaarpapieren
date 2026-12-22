@@ -5,6 +5,7 @@ import { addVoyage, updateVoyage, type VoyageInput } from "../lib/db/voyages";
 import { formatDate, parseDisplayDate } from "../lib/domain/dates";
 import { portsWithCode } from "../lib/domain/ports";
 import type { Vessel } from "../lib/domain/vessels";
+import type { VoyageDraft } from "../lib/domain/voyageDraft";
 import { fromPort, isStay, overlapping, parseDistance, parseTime, toPort, type PortRef, type Voyage } from "../lib/domain/voyages";
 import { loadPorts } from "../lib/ports";
 import { Field } from "./FormFields";
@@ -36,7 +37,7 @@ function lastPort(voyages: Voyage[], vesselId: number): PortRef {
   return last && (last.arrival_date || isStay(last)) ? toPort(last) : NO_PORT;
 }
 
-const formFrom = (v: Voyage): VoyageForm => ({
+const formFrom = (v: VoyageInput): VoyageForm => ({
   kind: isStay(v) ? "stay" : "passage",
   vesselId: v.vessel_id,
   from: fromPort(v),
@@ -49,6 +50,14 @@ const formFrom = (v: Voyage): VoyageForm => ({
   distance: v.distance_nm === null || isStay(v) ? "" : String(v.distance_nm).replace(".", ","),
   cargo: v.cargo ?? "",
   notes: v.notes ?? "",
+});
+
+/** What is missing stays empty; an unknown end does not mean still under way. */
+const formFromDraft = ({ input, missing }: VoyageDraft): VoyageForm => ({
+  ...formFrom(input),
+  // Without a port yet, a stay still looks like one: nothing sailed, and nowhere to.
+  kind: input.distance_nm === 0 && input.from_port === input.to_port ? "stay" : "passage",
+  underWay: input.arrival_date === null && !missing.includes("end"),
 });
 
 type Errors = Partial<Record<"from" | "to" | "departure" | "arrival" | "distance", string>>;
@@ -111,12 +120,17 @@ interface VoyageDialogProps {
   /** The vessel to propose for a new voyage. */
   vesselId: number;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved?: () => void;
+  /** To adjust a voyage that is not saved yet: it goes to `onDraft` instead of into the database. */
+  draft?: VoyageDraft;
+  onDraft?: (input: VoyageInput) => void;
 }
 
-export function VoyageDialog({ voyage, voyages, vessels, vesselId, onClose, onSaved }: VoyageDialogProps) {
+export function VoyageDialog({ voyage, voyages, vessels, vesselId, onClose, onSaved, draft, onDraft }: VoyageDialogProps) {
   const [form, setForm] = useState<VoyageForm>(() =>
-    voyage
+    draft
+      ? formFromDraft(draft)
+      : voyage
       ? formFrom(voyage)
       : { kind: "passage", vesselId, from: lastPort(voyages, vesselId), to: NO_PORT, departure: "", departureTime: "", arrival: "", arrivalTime: "", underWay: false, distance: "", cargo: "", notes: "" },
   );
@@ -127,7 +141,7 @@ export function VoyageDialog({ voyage, voyages, vessels, vesselId, onClose, onSa
   const set = (patch: Partial<VoyageForm>) => setForm((f) => ({ ...f, ...patch }));
 
   const chooseVessel = (id: number) => {
-    const untouched = !voyage && form.from.name === lastPort(voyages, form.vesselId).name;
+    const untouched = !voyage && !draft && form.from.name === lastPort(voyages, form.vesselId).name;
     set({ vesselId: id, ...(untouched && { from: lastPort(voyages, id) }) });
   };
   const save = async () => {
@@ -140,10 +154,11 @@ export function VoyageDialog({ voyage, voyages, vessels, vesselId, onClose, onSa
       }
       setErrors(errors);
       if (!input || Object.keys(errors).length > 0) return;
+      if (onDraft) return onDraft(input);
       const db = await getDb();
       if (voyage) await updateVoyage(db, voyage.id, input);
       else await addVoyage(db, input);
-      onSaved();
+      onSaved?.();
     } catch (err) {
       setError(String(err));
     }
@@ -151,7 +166,7 @@ export function VoyageDialog({ voyage, voyages, vessels, vesselId, onClose, onSa
 
   return (
     <Modal
-      title={stay ? (voyage ? s.edit : s.add) : voyage ? t.voyages.edit : t.voyages.add}
+      title={stay ? (voyage || draft ? s.edit : s.add) : voyage || draft ? t.voyages.edit : t.voyages.add}
       wide
       onClose={onClose}
       footer={
@@ -160,7 +175,7 @@ export function VoyageDialog({ voyage, voyages, vessels, vesselId, onClose, onSa
             {t.actions.cancel}
           </button>
           <button className="btn btn-primary" onClick={save}>
-            {t.actions.save}
+            {draft ? t.voyages.fromText.done : t.actions.save}
           </button>
         </>
       }

@@ -79,8 +79,9 @@ gebeurt op de computer zelf, met vaste regels. Er wordt niets opgeslagen voordat
 voorstellen heeft gezien en goedgekeurd. Bij twijfel (jaar, haven met dezelfde naam) staat een
 voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
 - [x] Tekst lezen: havens, datums, tijden, duur en afstand, in zes talen (`voyageText.ts`), met tests.
-- [ ] Venster "Uit tekst": voorstellen tonen, aanpassen en goedkeuren.
-- [ ] Teksten in zes talen, alle controles.
+- [x] Venster "Uit tekst": voorstellen tonen, aanpassen en goedkeuren.
+- [x] Teksten in zes talen, alle controles.
+- [ ] Uitbrengen, als de gebruiker daarom vraagt.
 
 ## 1.6 — haven van dichtbij
 - Voorstel bronnen (uitgezocht 22 december 2026), alle zonder kosten of sleutel:

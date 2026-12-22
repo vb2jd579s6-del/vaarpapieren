@@ -57,7 +57,7 @@ const STAY = words(`gelegen lag lagen ligt liggen lig verblijf verbleven droogdo
 const SINCE = words("sinds since seit depuis");
 const NOW = words("heden nu now present jetzt heute ahora hoy maintenant aujourd ngayon today vandaag");
 const FROM = words("van vanuit uit from von aus desde de du mula galing");
-const TO = words("naar richting to towards nach richtung hacia vers papunta papuntang");
+const TO = words("naar richting to towards for nach richtung hacia vers papunta papuntang");
 const AT = words("in te at im en a au sa haven port hafen puerto daungan");
 /** What follows is a yard or a neighbour, not the port itself. */
 const NEAR = words("bij near bei chez cerca pres");
@@ -409,7 +409,7 @@ function factsOf(s: Sentence, today: string | null): Fact[] {
     const lay = ports.filter((p) => p.before === "in");
     if (base.sure && !event && lay.length === 1 && ports.length > 1 && !ports.some((p) => p.before === "to")) return read(tokens.filter((t) => t.type !== "port" || t === lay[0]));
     // More days than a start and an end: it cannot be told which are which.
-    if (!event && of(tokens, "date").length > 2) return null;
+    if (of(tokens, "date").length > 2) return null;
     const ends = route(ports);
     if (ends && (second.date || !event)) return first.date ? { ...base, type: "passage", port: ends[0], other: ends[1] } : null;
     if (ends) return event === "depart" ? { ...base, type: event, port: ends[0], other: ends[1] } : { ...base, type: "arrive", port: ends[1], other: ends[0] };
@@ -419,8 +419,10 @@ function factsOf(s: Sentence, today: string | null): Fact[] {
     if ((event === "depart" && ports[0]?.before === "to") || (event === "arrive" && ports[0]?.before === "from")) return first.date ? { ...base, type: event, port: null, other: ports[0] } : null;
     if (event && !(event === "arrive" && second.date)) return first.date ? { ...base, type: event } : null;
 
-    if (ports.length === 0 || ports[0].before === "to") return null;
+    if (ports[0]?.before === "to") return null;
     const days = of(tokens, "days")[0]?.days;
+    // "Dry dock from 3 to 13 August": the user can fill in the port.
+    if (ports.length === 0 && !(base.sure && first.date && (second.date || days))) return null;
     if (second.date) return { ...base, type: "stay" };
     if (first.date && days) {
       // "10 days until 13 August" counts back.
@@ -496,7 +498,7 @@ function tellsMore({ text, tokens }: Sentence): boolean {
   );
 }
 
-const ABBREVIATION = /(?:\d|\b(?:st|ca|nr|no|mv|mt|ms|m\.v|jan|feb|mrt|mar|apr|jun|jul|aug|sept?|okt|oct|nov|dec|dez|dic|ene|abr|ago|janv|fevr|avr|juil))$/;
+const ABBREVIATION = /(?:(?:^|[\s(])\d{1,2}|\b(?:st|ca|nr|no|mv|mt|ms|m\.v|jan|feb|mrt|mar|apr|jun|jul|aug|sept?|okt|oct|nov|dec|dez|dic|ene|abr|ago|janv|fevr|avr|juil))$/;
 
 function sentencesOf(text: string): string[] {
   return text.normalize("NFC").split(/[\r\n;]+/).flatMap((line) => {
@@ -515,7 +517,20 @@ export function readVoyageText(text: string, ports: Port[], vessels: Vessel[], t
   const index = portIndex(ports);
   const codes = new Map<string, Port[]>();
   for (const p of ports) if (p.locode) codes.set(p.locode, [...(codes.get(p.locode) ?? []), p].sort((a, b) => b.size - a.size));
-  const sentences = datesOf(sentencesOf(text).map((s) => ({ text: s, tokens: tokenize(s, index, codes, vessels) })), today);
+  const sentences = datesOf(joinNames(sentencesOf(text).map(read)), today);
+  function read(sentence: string) {
+    return { text: sentence, tokens: tokenize(sentence, index, codes, vessels) };
+  }
+  /** A port alone on a line belongs to the period on the next one. */
+  function joinNames(list: ReturnType<typeof read>[]) {
+    const isName = (s: ReturnType<typeof read> | undefined) => s !== undefined && of(s.tokens, "port").length === 1 && s.tokens.every((t) => t.type === "port" || t.type === "stay" || t.type === "comma");
+    const isPeriod = (s: ReturnType<typeof read> | undefined) =>
+      s !== undefined && of(s.tokens, "date").length + of(s.tokens, "days").length === 2 && !s.tokens.some((t) => t.type === "port" || t.type === "arrive" || t.type === "depart");
+    return list.flatMap((s, i) => {
+      if (isName(s) && !isName(list[i - 1]) && isPeriod(list[i + 1])) return [read(`${s.text}, ${list[i + 1].text}`)];
+      return isPeriod(s) && isName(list[i - 1]) && !isName(list[i - 2]) ? [] : [s];
+    });
+  }
 
   const proposals: VoyageProposal[] = [];
   const used = new Set<Sentence>();
@@ -598,10 +613,12 @@ export function readVoyageText(text: string, ports: Port[], vessels: Vessel[], t
           propose("passage", sea.from, f.port, sea.start, f.start, [...sea.facts, f]);
           sea = null;
         }
+        // Without a port it is about the place the text was at.
+        const port: Of<"port"> | null = f.port ?? (sea ? null : (at?.port ?? null));
         closeSea();
-        if (place && !same(place.port, f.port)) closePlace(null);
-        propose("stay", f.port, null, f.start, f.end, [f], f.open);
-        place = { port: f.port, since: f.end, last: f.end, facts: [f], told: true, sure: true };
+        if (place && !same(place.port, port)) closePlace(null);
+        propose("stay", port, null, f.start, f.end, [f], f.open);
+        place = { port, since: f.end, last: f.end, facts: [f], told: true, sure: true };
       } else if (at !== null && same(at.port, f.port)) {
         // The same port on another day of the log.
         if (at.told) used.add(s);

@@ -3,6 +3,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Globe } from "../components/Globe";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { VoyageDialog } from "../components/VoyageDialog";
+import { VoyageTextDialog } from "../components/VoyageTextDialog";
 import { VoyageStats } from "../components/VoyageStats";
 import { language, t } from "../i18n";
 import { getDb } from "../lib/db/connection";
@@ -38,6 +39,9 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
   const [view, setView] = useState<"list" | "globe" | "stats">("list");
   /** The voyage being edited, or null inside for a new one. */
   const [editing, setEditing] = useState<{ voyage: Voyage | null } | null>(null);
+  /** The window that reads voyages from text; the text stays when it is closed. */
+  const [reading, setReading] = useState(false);
+  const [text, setText] = useState("");
   const [deleting, setDeleting] = useState<Voyage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const today = todayIso();
@@ -99,9 +103,14 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
             />
           )}
           {vessels.length > 0 && (
-            <button className="btn btn-primary" onClick={() => setEditing({ voyage: null })}>
-              {v.add}
-            </button>
+            <>
+              <button className="btn" onClick={() => setReading(true)}>
+                {v.fromText.open}
+              </button>
+              <button className="btn btn-primary" onClick={() => setEditing({ voyage: null })}>
+                {v.add}
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -199,6 +208,20 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
           vesselId={current?.vessel_id ?? vessels[0].id}
           onClose={() => setEditing(null)}
           onSaved={() => (setEditing(null), void reload())}
+        />
+      )}
+
+      {reading && (
+        <VoyageTextDialog
+          text={text}
+          onText={setText}
+          voyages={voyages}
+          services={services}
+          vessels={vessels}
+          ports={data.ports}
+          vesselId={current?.vessel_id ?? vessels[0].id}
+          onClose={() => setReading(false)}
+          onSaved={() => (setReading(false), setView("list"), void reload())}
         />
       )}
 
