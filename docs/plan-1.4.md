@@ -60,7 +60,8 @@ formulier. Het tabblad Reizen komt in 1.5.
       2 km per pixel (vermelding "NASA Earth Observatory" staat in beeld). Alles offline; de app
       groeit er ongeveer 8 MB door. Vernieuwen met `scripts/build-map.py`. Ontbreekt een
       satelliettegel, dan licht de haven op als getekende kaart.
-- [ ] Statistieken: havens, landen, zeemijlen, dagen op zee en in de haven, langste overtocht.
+- [x] Statistieken onder Reizen → Statistieken: havens, landen, zeemijlen, dagen op zee en in de
+      haven, langste overtocht. Alleen wat al gevaren is; reizen zonder afstand worden gemeld.
 - [ ] Export en import, teksten in zes talen, alle controles.
 
 ## 1.6 — haven van dichtbij
