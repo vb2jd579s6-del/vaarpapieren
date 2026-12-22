@@ -9,13 +9,14 @@ import { daysInWindow, type SeaService } from "../lib/domain/seaTime";
 import type { Vessel } from "../lib/domain/vessels";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
-import { EMPTY_VESSEL, VesselFields, vesselFormFrom, vesselInput, type VesselForm } from "./VesselFields";
+import { sizeText } from "../lib/vesselText";
+import { checkVessel, EMPTY_VESSEL, VesselFields, vesselFormFrom, type VesselErrors, type VesselForm } from "./VesselFields";
 
 /** The vessels the user sailed on, with the days aboard each. */
 export function Vessels() {
   const [data, setData] = useState<{ vessels: Vessel[]; services: SeaService[]; sailed: Set<number> } | null>(null);
   const [editing, setEditing] = useState<{ id: number | null; form: VesselForm } | null>(null);
-  const [nameMissing, setNameMissing] = useState(false);
+  const [errors, setErrors] = useState<VesselErrors>({});
   const [deleting, setDeleting] = useState<Vessel | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,13 +32,13 @@ export function Vessels() {
   useEffect(() => void reload(), [reload]);
 
   const open = (id: number | null, form: VesselForm) => {
-    setNameMissing(false);
+    setErrors({});
     setEditing({ id, form });
   };
   const save = async () => {
     if (!editing) return;
-    const input = vesselInput(editing.form);
-    setNameMissing(!input);
+    const { errors: found, input } = checkVessel(editing.form);
+    setErrors(found);
     if (!input) return;
     try {
       const db = await getDb();
@@ -73,6 +74,7 @@ export function Vessels() {
               <th>{t.seaTime.vessel}</th>
               <th>{t.seaTime.vesselType}</th>
               <th>{t.seaTime.imo}</th>
+              <th>{t.vessels.size}</th>
               <th>{t.seaTime.title}</th>
               <th aria-label={t.overview.columns.actions} />
             </tr>
@@ -88,6 +90,7 @@ export function Vessels() {
                   </td>
                   <td>{v.vessel_type ? t.seaTime.types[v.vessel_type] : "—"}</td>
                   <td>{v.imo_number ?? "—"}</td>
+                  <td>{sizeText(v) ?? "—"}</td>
                   <td>{t.seaTime.days(daysInWindow(services, "1900-01-01", today))}</td>
                   <td>
                     <div className="doc-actions">
@@ -129,7 +132,7 @@ export function Vessels() {
         >
           <VesselFields
             value={editing.form}
-            error={nameMissing ? t.seaTime.vesselRequired : undefined}
+            errors={errors}
             onChange={(patch) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e))}
           />
         </Modal>

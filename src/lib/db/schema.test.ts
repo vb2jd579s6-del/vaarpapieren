@@ -14,7 +14,7 @@ it("refuses a database whose migration failed, with the reason", async () => {
   await db.execute("CREATE TABLE _sqlx_migrations (version INTEGER, success INTEGER)");
   await db.execute("INSERT INTO _sqlx_migrations VALUES ($1, 1)", [LATEST_MIGRATION - 1]);
   await expect(assertMigrated(db, "migration failed")).rejects.toBe("migration failed");
-  await expect(assertMigrated(db, null)).rejects.toThrow(/version 5, not 6/);
+  await expect(assertMigrated(db, null)).rejects.toThrow(`version ${LATEST_MIGRATION - 1}, not ${LATEST_MIGRATION}`);
   await db.execute("INSERT INTO _sqlx_migrations VALUES ($1, 1)", [LATEST_MIGRATION]);
   await expect(assertMigrated(db, "earlier")).resolves.toBeUndefined();
 });

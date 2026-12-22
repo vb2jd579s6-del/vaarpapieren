@@ -147,7 +147,14 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       - Inzoomen kan nu tot 20 cm per pixel. Bestanden in `port-photos`; ook niet in de export.
       - Tegels kiezen: `portPhoto.ts`; tekenen: `drawPortPhoto.ts` en `photoTiles.ts`; ophalen:
         `port_map.rs`. Getest in een losse testversie van de Mac-app, niet op Windows.
-- [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
+- [x] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen (migratie 0007).
+      Lengte en breedte staan bij Loopbaan → Schepen; ontbreken ze, dan vraagt de app ze bij het plaatsen.
+      Klik op de wereldbol op een haven met een detailkaart, kies een bezoek en dan "Schip plaatsen".
+      Slepen verplaatst het schip, het rondje voor de boeg draait het; dat kan ook met de pijltjestoetsen
+      en met graden. Keuze van de gebruiker: datum, en als het kan tijd en naam van de ligplaats.
+      "Verhalen" maakt een volgende ligplaats binnen hetzelfde bezoek; die krijgen nummers en een
+      stippellijn. Een ligplaats hoort bij schip, haven en datum. Verschuift een reis later, dan gaat hij
+      mee met het dichtstbijzijnde bezoek. Rekenwerk: `berths.ts`; tekenen: `Ships.tsx`.
 - [ ] Stageoverzicht als PDF.
 - [ ] Export en import, teksten in zes talen, alle controles.
 

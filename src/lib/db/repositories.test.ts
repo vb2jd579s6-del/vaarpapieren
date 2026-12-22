@@ -7,6 +7,7 @@ import { addSeaService, deleteSeaService, listSeaService, setPlannedSignOff, upd
 import { createTestDb } from "./testDb";
 import type { Db } from "./types";
 import { createVersion, listVersions, type NewVersion } from "./versions";
+import { addBerth, deleteBerth, listBerths, updateBerth } from "./berths";
 import { addVessel, deleteVessel, listVessels, updateVessel } from "./vessels";
 import { addVoyage, deleteVoyage, listVoyages, updateVoyage } from "./voyages";
 import { parseExport, replaceWithImport } from "../transfer";
@@ -111,8 +112,8 @@ describe("repositories", () => {
 describe("sea service", () => {
   it("adds, lists newest first, updates and deletes periods", async () => {
     const db = createTestDb();
-    const example = await addVessel(db, { name: " MT Example ", vessel_type: "tanker", imo_number: "9123456" });
-    const other = await addVessel(db, { name: "MV Other", vessel_type: null, imo_number: null });
+    const example = await addVessel(db, { name: " MT Example ", vessel_type: "tanker", imo_number: "9123456", length_m: null, breadth_m: null });
+    const other = await addVessel(db, { name: "MV Other", vessel_type: null, imo_number: null, length_m: null, breadth_m: null });
     const base = { vessel_id: example, rank: "OOW", notes: null };
     const a = await addSeaService(db, { ...base, sign_on: "2025-01-01", sign_off: "2025-04-30" });
     await addSeaService(db, { ...base, vessel_id: other, sign_on: "2026-09-01", sign_off: null });
@@ -123,7 +124,7 @@ describe("sea service", () => {
     await deleteSeaService(db, a);
     expect(await listSeaService(db)).toHaveLength(1);
 
-    await updateVessel(db, other, { name: "MV Renamed", vessel_type: "cargo", imo_number: "9000001" });
+    await updateVessel(db, other, { name: "MV Renamed", vessel_type: "cargo", imo_number: "9000001", length_m: null, breadth_m: null });
     expect((await listSeaService(db))[0]).toMatchObject({ vessel_name: "MV Renamed", vessel_type: "cargo", imo_number: "9000001" });
     await expect(deleteVessel(db, other)).rejects.toThrow(); // still in use
     await deleteVessel(db, example);
@@ -134,7 +135,7 @@ describe("sea service", () => {
 describe("voyages", () => {
   it("adds, lists newest first, updates and deletes them, and keeps their vessel", async () => {
     const db = createTestDb();
-    const vessel = await addVessel(db, { name: "MV Example", vessel_type: null, imo_number: null });
+    const vessel = await addVessel(db, { name: "MV Example", vessel_type: null, imo_number: null, length_m: null, breadth_m: null });
     const base = {
       vessel_id: vessel, from_port: "Rotterdam", from_port_id: 31140, to_port: "Hamburg", to_port_id: null, departure_date: "2026-11-01", departure_time: null,
       arrival_date: null, arrival_time: null, distance_nm: null, cargo: null, notes: null,
@@ -222,5 +223,22 @@ describe("migration 0002 (document files)", () => {
     expect(versions.find((v) => v.id === 1)?.files).toMatchObject([{ file_path: "files/1.pdf", original_filename: "BST.pdf", position: 0 }]);
     expect(versions.find((v) => v.id === 2)?.files).toEqual([]);
     expect(await db.select("SELECT file_path FROM document_version WHERE file_path IS NOT NULL")).toEqual([]);
+  });
+});
+
+describe("berths", () => {
+  it("adds, updates and deletes them, and they go with their vessel", async () => {
+    const db = createTestDb();
+    const vessel = await addVessel(db, { name: "MV Example", vessel_type: null, imo_number: null, length_m: 89.95, breadth_m: 14.4 });
+    expect((await listVessels(db))[0]).toMatchObject({ length_m: 89.95, breadth_m: 14.4 });
+    const input = { vessel_id: vessel, port: "Harlingen", port_id: 31010, since_date: "2026-11-09", since_time: "07:15", name: "Kade 12", lat: 53.178, lon: 5.41, heading: 45 };
+    const a = await addBerth(db, input);
+    const b = await addBerth(db, { ...input, since_date: "2026-11-12", since_time: null, name: null });
+    await updateBerth(db, a, { ...input, heading: 225 });
+    expect(await listBerths(db)).toMatchObject([{ id: a, ...input, heading: 225 }, { id: b, since_time: null, name: null }]);
+    await deleteBerth(db, a);
+    expect(await listBerths(db)).toHaveLength(1);
+    await deleteVessel(db, vessel);
+    expect(await listBerths(db)).toEqual([]);
   });
 });

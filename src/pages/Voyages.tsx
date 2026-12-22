@@ -6,10 +6,12 @@ import { VoyageDialog } from "../components/VoyageDialog";
 import { VoyageTextDialog } from "../components/VoyageTextDialog";
 import { VoyageStats } from "../components/VoyageStats";
 import { language, t } from "../i18n";
+import { listBerths } from "../lib/db/berths";
 import { getDb } from "../lib/db/connection";
 import { listSeaService } from "../lib/db/seaService";
 import { listVessels } from "../lib/db/vessels";
 import { deleteVoyage, listVoyages } from "../lib/db/voyages";
+import type { Berth } from "../lib/domain/berths";
 import { formatDate, todayIso } from "../lib/domain/dates";
 import type { Port } from "../lib/domain/ports";
 import type { SeaService } from "../lib/domain/seaTime";
@@ -35,7 +37,7 @@ function timeline(voyages: Voyage[], stays: PortStay[]): Entry[] {
 const when = (date: string | null, time: string | null) => [formatDate(date), time].filter(Boolean).join(" ");
 
 export function Voyages({ onCareer }: { onCareer: () => void }) {
-  const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[]; ports: Port[] } | null>(null);
+  const [data, setData] = useState<{ voyages: Voyage[]; services: SeaService[]; vessels: Vessel[]; ports: Port[]; berths: Berth[] } | null>(null);
   const [view, setView] = useState<"list" | "globe" | "stats">("list");
   /** The voyage being edited, or null inside for a new one. */
   const [editing, setEditing] = useState<{ voyage: Voyage | null } | null>(null);
@@ -49,8 +51,8 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
   const reload = useCallback(async () => {
     try {
       const db = await getDb();
-      const [voyages, services, vessels, ports] = await Promise.all([listVoyages(db), listSeaService(db), listVessels(db), loadPorts()]);
-      setData({ voyages, services, vessels, ports });
+      const [voyages, services, vessels, ports, berths] = await Promise.all([listVoyages(db), listSeaService(db), listVessels(db), loadPorts(), listBerths(db)]);
+      setData({ voyages, services, vessels, ports, berths });
     } catch (err) {
       setError(String(err));
     }
@@ -127,7 +129,7 @@ export function Voyages({ onCareer }: { onCareer: () => void }) {
       ) : voyages.length === 0 ? (
         <p className="muted">{v.empty}</p>
       ) : view === "globe" ? (
-        <Globe visited={visited} />
+        <Globe visited={visited} berths={data.berths} vessels={vessels} onChange={reload} />
       ) : view === "stats" ? (
         <VoyageStats stats={stats} />
       ) : (

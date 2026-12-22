@@ -2,6 +2,7 @@ import { findPort, type Port } from "./ports";
 import { byDeparture, fromPort, isStay, samePort, toPort, type PortRef, type Voyage } from "./voyages";
 
 export interface PortVisit {
+  vessel_id: number;
   vessel: string;
   /** Null when the port is where the first voyage started, so the arrival is unknown. */
   arrived: string | null;
@@ -37,16 +38,16 @@ export function visitedPorts(voyages: Voyage[], ports: Port[], today: string): V
         if (last.visit.left) last.visit.left = end;
         continue;
       }
-      const visit: PortVisit = { vessel: v.vessel_name, arrived: v.departure_date, left: end };
+      const visit: PortVisit = { vessel_id: v.vessel_id, vessel: v.vessel_name, arrived: v.departure_date, left: end };
       add(fromPort(v), visit);
       lastPerVessel.set(v.vessel_id, { ref: fromPort(v), visit });
       continue;
     }
     if (last && samePort(last.ref, fromPort(v))) last.visit.left = v.departure_date;
-    else add(fromPort(v), { vessel: v.vessel_name, arrived: null, left: v.departure_date });
+    else add(fromPort(v), { vessel_id: v.vessel_id, vessel: v.vessel_name, arrived: null, left: v.departure_date });
     lastPerVessel.delete(v.vessel_id);
     if (v.arrival_date && v.arrival_date <= today) {
-      const visit: PortVisit = { vessel: v.vessel_name, arrived: v.arrival_date, left: null };
+      const visit: PortVisit = { vessel_id: v.vessel_id, vessel: v.vessel_name, arrived: v.arrival_date, left: null };
       add(toPort(v), visit);
       lastPerVessel.set(v.vessel_id, { ref: toPort(v), visit });
     }
