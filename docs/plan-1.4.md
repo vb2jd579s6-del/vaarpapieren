@@ -206,7 +206,15 @@ als de gebruiker erom vraagt.
       rechtstreeks aangestuurd vanuit Rust (`wgpu`: Metal op de Mac, DirectX 12 op Windows). Kustlijnen,
       kaarten, foto's en routes gaan één keer naar de grafische kaart; draaien, zoomen en de bolvorm
       rekent die zelf uit. De processor tekent niets en rekent niet per beeldje aan punten.
-- [ ] Alleen tekenen als er iets verandert, zodat de accu niet leegloopt. Op een computer zonder bruikbare
-      grafische kaart moet de app nog wel openen.
+- [ ] Op verzoek: bij het starten kijkt de app eerst welke grafische kaart er is, ingebouwd of los, en
+      verdeelt daarna het werk:
+      - Werkt er een grafische kaart (een kleine proef slaagt, niet alleen "aanwezig")? Dan tekent die alles.
+        Zijn er meer, dan de zuinige ingebouwde, tenzij die te traag blijkt.
+      - Kan die weinig aan? Dan minder detail: kleinere kaartbeelden en minder kustpunten.
+      - Geen bruikbare, of alleen een nagebootste? Dan tekent de processor, eenvoudiger en zonder
+        animaties. De app opent altijd.
+      - Valt de grafische kaart tijdens gebruik weg (slaapstand, nieuwe driver, dock eraf)? Opnieuw kijken.
+      - Bij Instellingen staat welke kaart in gebruik is, met een keuze om het zelf te bepalen.
+- [ ] Alleen tekenen als er iets verandert, zodat de accu niet leegloopt.
 - [ ] Bestaande gegevens en exports blijven werken; bijwerken gaat via "Zoek naar updates".
 - [ ] Fouten en onderdelen die nog niet goed werken, verzameld uit 1.4 t/m 1.6.
