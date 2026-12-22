@@ -9,6 +9,15 @@ import type { LatLon } from "./domain/globe";
 import { findHarbourWater } from "./domain/harbourWater";
 import { areaPoints, areaSize, estimateBytes, mapId, mapTiles, readArea, sampleTiles, tileKey, unpackTiles, writeArea, type MapArea, type Tile } from "./domain/portMap";
 
+export interface SavedMap {
+  area: MapArea;
+  /** Of the file. */
+  bytes: number;
+}
+
+/** Looking for the water may take this much by itself; for more, the user is asked first. */
+const FREE_BYTES = 5_000_000;
+
 /** A map that the user can agree to download. */
 export interface MapPlan {
   id: string;
@@ -22,9 +31,11 @@ export interface MapPlan {
 
 export interface PortMaps {
   /** The maps on this computer, by `mapId`, with what they cover. */
-  saved: ReadonlyMap<string, MapArea>;
+  saved: ReadonlyMap<string, SavedMap>;
   /** Downloads that are busy, with the part that is in, from 0 to 1; null while looking for the water. */
   busy: ReadonlyMap<string, number | null>;
+  /** Looking for the water has taken this many bytes; waits for the user to say whether to go on. */
+  question: { id: string; bytes: number } | null;
   /** Waits for the user to agree. */
   plan: MapPlan | null;
   /** What went wrong with the last download. */
@@ -32,7 +43,7 @@ export interface PortMaps {
 }
 
 // Kept outside the globe, so a download goes on when the user looks at another page.
-let state: PortMaps = { saved: new Map(), busy: new Map(), plan: null, problem: null };
+let state: PortMaps = { saved: new Map(), busy: new Map(), question: null, plan: null, problem: null };
 const listeners = new Set<() => void>();
 
 function change(next: Partial<PortMaps>): void {
@@ -49,10 +60,10 @@ export function onPortMaps(listener: () => void): () => void {
 
 /** Finds out which maps are on this computer; nothing is downloaded. */
 export async function findPortMaps(): Promise<void> {
-  const saved = new Map<string, MapArea>();
-  for (const [id, text] of await invoke<[string, string][]>("list_port_maps")) {
+  const saved = new Map<string, SavedMap>();
+  for (const [id, text, bytes] of await invoke<[string, string, number][]>("list_port_maps")) {
     const area = readArea(text);
-    if (area) saved.set(id, area);
+    if (area) saved.set(id, { area, bytes });
   }
   change({ saved: new Map([...saved, ...state.saved]) });
 }
@@ -64,15 +75,46 @@ function setBusy(id: string, part: number | null | undefined): void {
   change({ busy });
 }
 
-async function fetchTiles(id: string, tiles: Tile[], contents: boolean, onProgress?: (done: number) => void): Promise<ArrayBuffer> {
-  const progress = new Channel<number>();
-  progress.onmessage = (done) => onProgress?.(done);
+/** Downloads that the user stopped, until they have really ended. */
+const stopped = new Set<string>();
+/** Answers the question whether to go on. */
+let answer: ((goOn: boolean) => void) | null = null;
+
+export function answerQuestion(goOn: boolean): void {
+  const { question } = state;
+  if (!question) return;
+  change({ question: null });
+  if (!goOn) stopPortMap(question.id);
+  answer?.(goOn);
+  answer = null;
+}
+
+/** Stops looking for the water of a port, or downloading its map; nothing is kept. */
+export function stopPortMap(id: string): void {
+  if (!state.busy.has(id)) return;
+  stopped.add(id);
+  if (state.question?.id === id) answerQuestion(false);
+  void invoke("cancel_port_map", { id }).catch(() => {});
+}
+
+/** When the user leaves the globe: only a download that was agreed to goes on. */
+export function leavePortMaps(): void {
+  cancelPortMap();
+  for (const [id, part] of state.busy) if (part === null) stopPortMap(id);
+}
+
+async function fetchTiles(id: string, tiles: Tile[], contents: boolean, onProgress: (done: number, bytes: number) => void): Promise<ArrayBuffer> {
+  if (stopped.has(id)) throw new Error("Stopped");
+  const progress = new Channel<[done: number, bytes: number]>();
+  progress.onmessage = ([done, bytes]) => onProgress(done, bytes);
   return invoke<ArrayBuffer>("fetch_map_tiles", { id, tiles: tiles.map(({ z, x, y }) => [z, x, y]), contents, progress });
 }
 
 function failed(id: string, err: unknown): void {
-  console.error("Could not download the map", err);
-  change({ problem: { id, kind: "failed" } });
+  if (!stopped.has(id)) {
+    console.error("Could not download the map", err);
+    change({ problem: { id, kind: "failed" } });
+  }
   void invoke("cancel_port_map", { id }).catch(() => {});
 }
 
@@ -97,8 +139,16 @@ export async function planPortMap(place: LatLon, withFairway: boolean): Promise<
   setBusy(id, null);
   try {
     const known = new Map<string, number>();
+    let [taken, agreed] = [0, false];
     const source = async (tiles: Tile[]) => {
-      const contents = unpackTiles(await fetchTiles(id, tiles, true));
+      if (taken > FREE_BYTES && !agreed && !stopped.has(id)) {
+        agreed = await new Promise<boolean>((resolve) => {
+          answerQuestion(false); // of another port
+          answer = resolve;
+          change({ question: { id, bytes: taken } });
+        });
+      }
+      const contents = unpackTiles(await fetchTiles(id, tiles, true, (_, bytes) => (taken = bytes)));
       for (const [key, bytes] of contents) known.set(key, bytes.length);
       return contents;
     };
@@ -112,6 +162,7 @@ export async function planPortMap(place: LatLon, withFairway: boolean): Promise<
     }
     const tiles = mapTiles(place, area);
     await source(sampleTiles(tiles).filter((tile) => !known.has(tileKey(tile))));
+    if (stopped.has(id)) throw new Error("Stopped");
     cancelPortMap(); // another port may have been planned in the meantime
     const plan: MapPlan = { id, area, tiles, size: areaSize(areaPoints(area)), bytes: estimateBytes(tiles, known) };
     change({ plan });
@@ -120,6 +171,7 @@ export async function planPortMap(place: LatLon, withFairway: boolean): Promise<
     failed(id, err);
     return null;
   } finally {
+    stopped.delete(id);
     setBusy(id, undefined);
   }
 }
@@ -133,16 +185,24 @@ export async function downloadPlan(): Promise<MapPlan | null> {
   change({ plan: null, problem: null });
   try {
     await fetchTiles(id, tiles, false, (done) => state.busy.has(id) && setBusy(id, done / tiles.length));
-    await invoke("save_port_map", { id, tiles: tiles.map(({ z, x, y }) => [z, x, y]), area: writeArea(area) });
+    const bytes = await invoke<number>("save_port_map", { id, tiles: tiles.map(({ z, x, y }) => [z, x, y]), area: writeArea(area) });
     read.delete(id);
-    change({ saved: new Map([...state.saved, [id, area]]) });
+    change({ saved: new Map([...state.saved, [id, { area, bytes }]]) });
     return plan;
   } catch (err) {
     failed(id, err);
     return null;
   } finally {
+    stopped.delete(id);
     setBusy(id, undefined);
   }
+}
+
+/** Removes a map from this computer, after the user confirmed it. */
+export async function removePortMap(id: string): Promise<void> {
+  await invoke("remove_port_map", { id });
+  read.delete(id);
+  change({ saved: new Map([...state.saved].filter(([other]) => other !== id)) });
 }
 
 /** What the maps read so far are made of. */

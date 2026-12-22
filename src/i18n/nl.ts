@@ -220,6 +220,16 @@ export const nl = {
     lockReasonOff: "vergrendelen met Touch ID uit te zetten",
     dataSection: "Gegevens",
     dataFolder: "Opslagmap",
+    maps: {
+      title: "Detailkaarten van havens",
+      none: "Nog geen kaarten gedownload.",
+      withFairway: "met vaarweg naar zee",
+      size: (n: number) => `${n.toLocaleString("nl", { maximumFractionDigits: 1 })} MB`,
+      total: (n: number) => `Samen ${n.toLocaleString("nl", { maximumFractionDigits: 1 })} MB. Een verwijderde kaart kun je op de wereldbol opnieuw downloaden.`,
+      remove: (port: string) => `Kaart van ${port} verwijderen`,
+      confirmTitle: "Kaart verwijderen?",
+      confirm: (port: string) => `De detailkaart van ${port} wordt van deze computer verwijderd. Je reizen blijven gewoon staan.`,
+    },
     error: "Er ging iets mis.",
   },
   notifications: {
@@ -406,6 +416,9 @@ export const nl = {
       planArea: (n: number) => `Gebied: ${n} km²`,
       planFile: (n: number) => `Bestand: ongeveer ${n} MB`,
       planConfirm: "Downloaden",
+      stop: "Stoppen",
+      goOn: "Verder zoeken",
+      question: (n: number) => `Het zoeken heeft al ${n} MB gekost en kan oplopen tot ongeveer 20 MB.`,
     },
     stats: {
       title: "Statistieken",

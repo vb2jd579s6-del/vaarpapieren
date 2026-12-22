@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use futures_util::future::{AbortHandle, Abortable};
 use futures_util::StreamExt;
 use reqwest::{header, Client, StatusCode};
 use serde::Deserialize;
@@ -137,9 +138,32 @@ struct Download {
     size: usize,
 }
 
-/// The downloads that are busy, by map.
+/// The downloads that are not saved yet, by map.
 #[derive(Default)]
-pub struct Downloads(Mutex<HashMap<String, Download>>);
+pub struct Downloads {
+    waiting: Mutex<HashMap<String, Download>>,
+    /// To stop the ones that are fetching right now.
+    fetching: Mutex<HashMap<String, AbortHandle>>,
+}
+
+impl Downloads {
+    /// Runs one fetch, which `stop` can end at any moment; the download is then forgotten.
+    async fn run<T>(&self, id: &str, fetch: impl Future<Output = Result<T, String>>) -> Result<T, String> {
+        let (handle, registration) = AbortHandle::new_pair();
+        self.fetching.lock().map_err(|e| e.to_string())?.insert(id.into(), handle);
+        let result = Abortable::new(fetch, registration).await;
+        self.fetching.lock().map_err(|e| e.to_string())?.remove(id);
+        result.unwrap_or_else(|_| Err("Stopped".into()))
+    }
+
+    fn stop(&self, id: &str) -> Result<(), String> {
+        if let Some(handle) = self.fetching.lock().map_err(|e| e.to_string())?.remove(id) {
+            handle.abort();
+        }
+        self.waiting.lock().map_err(|e| e.to_string())?.remove(id);
+        Ok(())
+    }
+}
 
 async fn start(existing: HashMap<Tile, Vec<u8>>) -> Result<Download, String> {
     let client = client()?;
@@ -149,8 +173,9 @@ async fn start(existing: HashMap<Tile, Vec<u8>>) -> Result<Download, String> {
 }
 
 impl Download {
-    /// Gets the tiles that are not there yet. `progress` gets the number of tiles that are in.
-    async fn fetch(&mut self, tiles: &[Tile], progress: impl Fn(usize)) -> Result<(), String> {
+    /// Gets the tiles that are not there yet. `progress` gets the number of tiles that are in,
+    /// and the bytes that the whole download took so far.
+    async fn fetch(&mut self, tiles: &[Tile], progress: impl Fn(usize, usize)) -> Result<(), String> {
         check_tiles(tiles)?;
         let missing: Vec<Tile> = tiles.iter().copied().filter(|tile| !self.tiles.contains_key(tile)).collect();
         self.count += missing.len();
@@ -158,7 +183,7 @@ impl Download {
             return Err("The map has too many tiles".into());
         }
         let mut done = tiles.len() - missing.len();
-        progress(done);
+        progress(done, self.size);
         let (client, template) = (&self.client, &self.template);
         let mut stream = futures_util::stream::iter(missing.into_iter().map(|tile| {
             let request = fetch_tile(client, tile_url(template, tile));
@@ -173,7 +198,7 @@ impl Download {
             }
             self.tiles.insert(tile, unzipped(bytes)?);
             done += 1;
-            progress(done);
+            progress(done, self.size);
         }
         Ok(())
     }
@@ -258,42 +283,61 @@ pub async fn fetch_map_tiles(
     id: String,
     tiles: Vec<Tile>,
     contents: bool,
-    progress: Channel<usize>,
+    progress: Channel<(usize, usize)>,
 ) -> Result<Response, String> {
     let path = map_path(&maps_dir(&app)?, &id)?;
-    // Taken out while it is busy, and only put back when all went well: an error ends the download.
-    let busy = downloads.0.lock().map_err(|e| e.to_string())?.remove(&id);
-    let mut download = match busy {
-        Some(download) => download,
-        None => start(if path.exists() { read_tiles(&path)? } else { HashMap::new() }).await?,
-    };
-    download
-        .fetch(&tiles, |done| {
-            let _ = progress.send(done);
+    // Taken out while it is fetching, and only put back when all went well: an error ends the download.
+    let waiting = downloads.waiting.lock().map_err(|e| e.to_string())?.remove(&id);
+    let (download, answer) = downloads
+        .run(&id, async {
+            let mut download = match waiting {
+                Some(download) => download,
+                None => start(if path.exists() { read_tiles(&path)? } else { HashMap::new() }).await?,
+            };
+            download
+                .fetch(&tiles, |done, bytes| {
+                    let _ = progress.send((done, bytes));
+                })
+                .await?;
+            let answer = if contents { pack(tiles.iter().map(|tile| (*tile, download.tiles[tile].as_slice()))) } else { Vec::new() };
+            Ok((download, answer))
         })
         .await?;
-    let answer = if contents { pack(tiles.iter().map(|tile| (*tile, download.tiles[tile].as_slice()))) } else { Vec::new() };
-    downloads.0.lock().map_err(|e| e.to_string())?.insert(id, download);
+    downloads.waiting.lock().map_err(|e| e.to_string())?.insert(id, download);
     Ok(Response::new(answer))
 }
 
-/// Writes the map with these tiles, which have all been fetched. `area` is what it covers.
+/// Writes the map with these tiles, which have all been fetched. `area` is what it covers. Returns
+/// the size of the file.
 #[tauri::command]
-pub async fn save_port_map(app: AppHandle, downloads: State<'_, Downloads>, id: String, tiles: Vec<Tile>, area: String) -> Result<(), String> {
+pub async fn save_port_map(app: AppHandle, downloads: State<'_, Downloads>, id: String, tiles: Vec<Tile>, area: String) -> Result<u64, String> {
     let path = map_path(&maps_dir(&app)?, &id)?;
-    let mut download = downloads.0.lock().map_err(|e| e.to_string())?.remove(&id).ok_or("No map to save")?;
+    let mut download = downloads.waiting.lock().map_err(|e| e.to_string())?.remove(&id).ok_or("No map to save")?;
     let tiles = tiles
         .into_iter()
         .map(|tile| download.tiles.remove(&tile).map(|bytes| (tile, bytes)).ok_or_else(|| format!("Missing tile: {tile:?}")))
         .collect::<Result<Vec<_>, _>>()?;
-    tauri::async_runtime::spawn_blocking(move || write_map(&path, &area, &tiles)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        write_map(&path, &area, &tiles)?;
+        fs::metadata(&path).map(|m| m.len()).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-/// Forgets a download that will not be saved.
+/// Stops a download, or forgets one that will not be saved.
 #[tauri::command]
 pub fn cancel_port_map(downloads: State<'_, Downloads>, id: String) -> Result<(), String> {
-    downloads.0.lock().map_err(|e| e.to_string())?.remove(&id);
-    Ok(())
+    downloads.stop(&id)
+}
+
+/// Removes the map of a port from this computer. Only called after the user confirmed it.
+#[tauri::command]
+pub fn remove_port_map(app: AppHandle, id: String) -> Result<(), String> {
+    match fs::remove_file(map_path(&maps_dir(&app)?, &id)?) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -303,9 +347,10 @@ pub async fn read_port_map(app: AppHandle, id: String) -> Result<Response, Strin
     Ok(Response::new(pack(tiles.iter().map(|(tile, bytes)| (*tile, bytes.as_slice())))))
 }
 
-/// The maps that are on this computer, each with the area it covers. Leaves out what cannot be read.
+/// The maps that are on this computer, each with the area it covers and the size of
+/// its file. Leaves out what cannot be read.
 #[tauri::command]
-pub fn list_port_maps(app: AppHandle) -> Result<Vec<(String, String)>, String> {
+pub fn list_port_maps(app: AppHandle) -> Result<Vec<(String, String, u64)>, String> {
     let entries = match fs::read_dir(maps_dir(&app)?) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         other => other.map_err(|e| e.to_string())?,
@@ -314,7 +359,7 @@ pub fn list_port_maps(app: AppHandle) -> Result<Vec<(String, String)>, String> {
         .flatten()
         .filter_map(|entry| {
             let id = entry.file_name().to_str()?.strip_suffix(".zip").filter(|id| is_map_id(id))?.to_string();
-            Some((id, read_area(&entry.path()).ok()?))
+            Some((id, read_area(&entry.path()).ok()?, entry.metadata().ok()?.len()))
         })
         .collect())
 }
@@ -388,8 +433,21 @@ mod tests {
         let tiles = HashMap::from([((14, 1, 1), vec![1])]);
         let mut download = Download { client: client().unwrap(), template: String::new(), tiles, count: MAX_TILES, size: 0 };
         // What is there already is not asked for again.
-        assert!(tauri::async_runtime::block_on(download.fetch(&[(14, 1, 1)], |_| {})).is_ok());
-        assert!(tauri::async_runtime::block_on(download.fetch(&[(14, 1, 2)], |_| {})).is_err());
+        assert!(tauri::async_runtime::block_on(download.fetch(&[(14, 1, 1)], |_, _| {})).is_ok());
+        assert!(tauri::async_runtime::block_on(download.fetch(&[(14, 1, 2)], |_, _| {})).is_err());
+    }
+
+    #[test]
+    fn a_download_can_be_stopped() {
+        let downloads = Downloads::default();
+        let fetch = async {
+            downloads.stop("1_1").unwrap();
+            std::future::pending::<Result<(), String>>().await
+        };
+        assert_eq!(tauri::async_runtime::block_on(downloads.run("1_1", fetch)), Err("Stopped".into()));
+        assert!(downloads.fetching.lock().unwrap().is_empty());
+        assert_eq!(tauri::async_runtime::block_on(downloads.run("1_1", async { Ok(3) })), Ok(3));
+        assert!(downloads.stop("2_2").is_ok());
     }
 
     /// Uses the internet, so only by hand: `cargo test -- --ignored downloads`.
@@ -399,7 +457,7 @@ mod tests {
         let tiles = [(5, 19, 16), (12, 2498, 2094), (14, 9995, 8376)];
         let download = tauri::async_runtime::block_on(async {
             let mut download = start(HashMap::new()).await?;
-            download.fetch(&tiles, |_| {}).await.map(|()| download)
+            download.fetch(&tiles, |_, _| {}).await.map(|()| download)
         });
         assert!(download.unwrap().tiles.values().all(|bytes| bytes.len() > 100));
     }
