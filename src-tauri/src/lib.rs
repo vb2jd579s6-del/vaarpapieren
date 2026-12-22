@@ -4,6 +4,7 @@ mod continuity;
 mod lock;
 #[cfg(target_os = "macos")]
 mod ocr;
+mod data_home;
 mod files;
 mod transfer;
 
@@ -335,6 +336,9 @@ fn handle_notification_clicks(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    data_home::prepare(context.config_mut());
+
     let app = tauri::Builder::default()
         // A second launch focuses the running instance instead of starting another one.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -408,7 +412,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     app.run(|_app, _event| {
