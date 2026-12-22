@@ -162,7 +162,11 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       Alleen reizen tijdens vaartijd die voor de stage telt. Een reis die deels buiten de stageperiode valt
       staat er helemaal op, met een regel erbij; de dagen op zee en in de haven tellen alleen binnen de
       periode. Rekenwerk: `internshipReport.ts`; opmaak: `internshipPdf.ts` en `pdfPage.ts`.
-- [ ] Export en import, teksten in zes talen, alle controles.
+- [x] Export en import, teksten in zes talen, alle controles. Exportformaat 6 met de afmetingen van
+      schepen en de ligplaatsen; oudere exports blijven importeerbaar. Gedownloade kaarten en foto's gaan
+      niet mee, dat staat ook bij de knop; bij een import blijven ze op de computer staan. Op 22 december
+      2026 getest in een losse testversie van de Mac-app: exporteren, gegevens wissen, importeren, en
+      alles was precies terug. Op Windows is 1.6 nog niet getest.
 
 ## 2.0 — afronden
 - [ ] Fouten en onderdelen die nog niet goed werken, verzameld uit 1.4 t/m 1.6.

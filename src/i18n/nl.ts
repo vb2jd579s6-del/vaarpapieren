@@ -195,7 +195,7 @@ export const nl = {
     installError: "Bijwerken is mislukt.",
     updatesHint: "De app zoekt alleen naar updates als je op deze knop drukt. Je documenten blijven bij een update gewoon staan.",
     transferSection: "Gegevens overzetten",
-    transferHint: "Zet al je documenten, bestanden, vaartijd, reizen en instellingen over naar een andere computer, Mac of Windows. Exporteer hier, en importeer het bestand op de andere computer. De activatie gaat niet mee.",
+    transferHint: "Zet al je documenten, bestanden, vaartijd, reizen, ligplaatsen en instellingen over naar een andere computer, Mac of Windows. Exporteer hier, en importeer het bestand op de andere computer. De activatie gaat niet mee. Gedownloade kaarten en foto's van havens ook niet; die download je daar opnieuw.",
     exportData: "Exporteren…",
     importData: "Importeren…",
     exporting: "Exporteren…",
@@ -204,7 +204,7 @@ export const nl = {
     exportDone: (path: string) => `Opgeslagen: ${path}`,
     importTitle: "Gegevens importeren?",
     importConfirm: (documents: number, date: string) =>
-      `Dit bestand bevat ${documents === 1 ? "1 document" : `${documents} documenten`} (geëxporteerd op ${date}). Al je huidige documenten, bestanden, vaartijd, reizen en instellingen op deze computer worden vervangen. Er wordt eerst automatisch een back-up van gemaakt.`,
+      `Dit bestand bevat ${documents === 1 ? "1 document" : `${documents} documenten`} (geëxporteerd op ${date}). Al je huidige documenten, bestanden, vaartijd, reizen, ligplaatsen en instellingen op deze computer worden vervangen. Er wordt eerst automatisch een back-up van gemaakt.`,
     importReplace: "Vervangen en importeren",
     importDoneTitle: "Geïmporteerd",
     importDone: (documents: number, backup: string) =>

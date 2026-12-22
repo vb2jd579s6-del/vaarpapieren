@@ -197,7 +197,7 @@ export const en: Messages = {
     installError: "Updating failed.",
     updatesHint: "The app only looks for updates when you press this button. Your documents stay as they are during an update.",
     transferSection: "Transfer data",
-    transferHint: "Move all your documents, files, sea time, voyages and settings to another computer, Mac or Windows. Export here, then import the file on the other computer. The activation does not move along.",
+    transferHint: "Move all your documents, files, sea time, voyages, berths and settings to another computer, Mac or Windows. Export here, then import the file on the other computer. The activation does not move along, and neither do downloaded maps and photos of ports; download those again there.",
     exportData: "Export…",
     importData: "Import…",
     exporting: "Exporting…",
@@ -206,7 +206,7 @@ export const en: Messages = {
     exportDone: (path: string) => `Saved: ${path}`,
     importTitle: "Import data?",
     importConfirm: (documents: number, date: string) =>
-      `This file contains ${documents === 1 ? "1 document" : `${documents} documents`} (exported on ${date}). All your current documents, files, sea time, voyages and settings on this computer will be replaced. A backup is made automatically first.`,
+      `This file contains ${documents === 1 ? "1 document" : `${documents} documents`} (exported on ${date}). All your current documents, files, sea time, voyages, berths and settings on this computer will be replaced. A backup is made automatically first.`,
     importReplace: "Replace and import",
     importDoneTitle: "Imported",
     importDone: (documents: number, backup: string) =>

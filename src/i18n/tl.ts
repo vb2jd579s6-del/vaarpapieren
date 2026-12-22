@@ -197,7 +197,7 @@ export const tl: Messages = {
     installError: "Hindi na-update.",
     updatesHint: "Naghahanap lang ng update ang app kapag pinindot mo ang button na ito. Mananatili ang iyong mga dokumento sa isang update.",
     transferSection: "Ilipat ang data",
-    transferHint: "Ilipat ang lahat ng iyong dokumento, file, sea time, biyahe at setting sa ibang computer, Mac o Windows. Mag-export dito, at i-import ang file sa kabilang computer. Hindi kasama ang activation.",
+    transferHint: "Ilipat ang lahat ng iyong dokumento, file, sea time, biyahe, puwesto sa daungan at setting sa ibang computer, Mac o Windows. Mag-export dito, at i-import ang file sa kabilang computer. Hindi kasama ang activation, pati ang mga na-download na mapa at larawan ng mga daungan; i-download ulit ang mga iyon doon.",
     exportData: "I-export…",
     importData: "I-import…",
     exporting: "Nag-e-export…",
@@ -206,7 +206,7 @@ export const tl: Messages = {
     exportDone: (path: string) => `Na-save: ${path}`,
     importTitle: "I-import ang data?",
     importConfirm: (documents: number, date: string) =>
-      `May ${documents === 1 ? "1 dokumento" : `${documents} dokumento`} ang file na ito (na-export noong ${date}). Papalitan ang lahat ng kasalukuyang dokumento, file, sea time, biyahe at setting sa computer na ito. Awtomatikong gagawa muna ng backup.`,
+      `May ${documents === 1 ? "1 dokumento" : `${documents} dokumento`} ang file na ito (na-export noong ${date}). Papalitan ang lahat ng kasalukuyang dokumento, file, sea time, biyahe, puwesto sa daungan at setting sa computer na ito. Awtomatikong gagawa muna ng backup.`,
     importReplace: "Palitan at i-import",
     importDoneTitle: "Na-import",
     importDone: (documents: number, backup: string) =>
