@@ -403,6 +403,8 @@ pub fn run() {
             port_map::cancel_port_map,
             port_map::remove_port_map,
             port_map::read_port_map,
+            port_map::list_photo_tiles,
+            port_map::read_photo_tiles,
             port_map::list_port_maps
         ])
         .setup(|app| {

@@ -21,8 +21,8 @@ export interface LatLon {
 
 /** As close as the satellite image is sharp: 2 km per pixel. */
 export const MAX_RADIUS = 3400;
-/** As close as a port with a downloaded map can be seen: 1 metre per pixel. */
-export const PORT_RADIUS = 6_371_000;
+/** As close as a port with a downloaded map or photo can be seen: 20 centimetres per pixel. */
+export const PORT_RADIUS = 5 * 6_371_000;
 /** How far a map goes on both sides of the water of a port: 4 km, as an angle on the globe. */
 export const MAP_REACH = 4 / 6371;
 /** The radius on the continent height. */

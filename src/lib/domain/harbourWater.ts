@@ -74,7 +74,7 @@ export function rasterize(features: Feature[], size: number, out = new Uint8Arra
   return out;
 }
 
-const isWater = ({ type, properties }: Feature) => type === "polygon" && properties.class !== "swimming_pool" && properties.class !== "pond";
+export const isWater = ({ type, properties }: Feature) => type === "polygon" && properties.class !== "swimming_pool" && properties.class !== "pond";
 const isPortLand = ({ type, properties }: Feature) => type === "polygon" && ["industrial", "pier"].includes(String(properties.class));
 
 interface Cells {

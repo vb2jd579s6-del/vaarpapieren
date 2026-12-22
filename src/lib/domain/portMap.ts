@@ -64,7 +64,7 @@ export function readArea(text: string): MapArea | null {
 export const mapId = ({ lat, lon }: LatLon) => `${Math.round(lat * 1e4)}_${Math.round(lon * 1e4)}`;
 
 /** Whether the tile has a point within `reach` of the place. */
-function touches({ z, x, y }: Tile, place: LatLon, reach: number): boolean {
+export function touches({ z, x, y }: Tile, place: LatLon, reach: number): boolean {
   const n = 2 ** z;
   const at = mercator(place);
   // Across the date line the tile may lie one world further.
@@ -135,10 +135,10 @@ export function estimateBytes(tiles: Tile[], known: ReadonlyMap<string, number>)
   return bytes * PACKED;
 }
 
-/** The size of the strip around these places, in square kilometres. */
-export function areaSize(places: LatLon[]): number {
-  const step = 0.5;
-  const reach = MAP_REACH * EARTH_KM;
+/** The size of the strip around these places, in square kilometres; `wide` is how far it goes, as an angle. */
+export function areaSize(places: LatLon[], wide = MAP_REACH): number {
+  const reach = wide * EARTH_KM;
+  const step = reach / 8;
   const perDegree = EARTH_KM * RAD;
   const cells = new Set<string>();
   for (const place of places) {
@@ -147,9 +147,9 @@ export function areaSize(places: LatLon[]): number {
     for (let row = Math.floor(middle - reach / step); row <= middle + reach / step; row++) {
       const north = (row + 0.5 - middle) * step;
       if (Math.abs(north) > reach) continue;
-      const wide = Math.sqrt(reach ** 2 - north ** 2) / step;
+      const half = Math.sqrt(reach ** 2 - north ** 2) / step;
       const x = (lon * perDegree * Math.cos((((row + 0.5) * step) / perDegree) * RAD)) / step;
-      for (let column = Math.ceil(x - wide - 0.5); column + 0.5 <= x + wide; column++) cells.add(`${row} ${column}`);
+      for (let column = Math.ceil(x - half - 0.5); column + 0.5 <= x + half; column++) cells.add(`${row} ${column}`);
     }
   }
   return cells.size * step ** 2;
@@ -231,9 +231,9 @@ export function flatPoint({ middle, at, right, down }: Flat, x: number, y: numbe
 }
 
 /** The tiles to draw in the window, coarse first. Where the wanted tile is missing, a coarser one that covers it. */
-export function tilesInView(flat: Flat, size: Size, has: (key: string) => boolean): Tile[] {
+export function tilesInView(flat: Flat, size: Size, has: (key: string) => boolean, zoom = flat.zoom, minZoom = MIN_ZOOM): Tile[] {
   const { middle, at, right, down } = flat;
-  const n = 2 ** flat.zoom;
+  const n = 2 ** zoom;
   // The window on the Mercator map, by turning flatPoint around.
   const scale = right.x * down.y - right.y * down.x;
   const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
@@ -245,7 +245,7 @@ export function tilesInView(flat: Flat, size: Size, has: (key: string) => boolea
   const left = Math.floor(Math.min(...xs));
   for (let column = left; column <= Math.min(left + n - 1, Math.floor(Math.max(...xs))); column++) {
     for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(n - 1, Math.floor(Math.max(...ys))); y++) {
-      for (let tile: Tile = { z: flat.zoom, x: ((column % n) + n) % n, y }; tile.z >= MIN_ZOOM; tile = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 }) {
+      for (let tile: Tile = { z: zoom, x: ((column % n) + n) % n, y }; tile.z >= minZoom; tile = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 }) {
         if (!has(tileKey(tile))) continue;
         found.set(tileKey(tile), tile);
         break;

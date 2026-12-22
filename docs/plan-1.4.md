@@ -92,10 +92,13 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
         niet voor gebruikers. OpenFreeMap logt normaal geen IP-adres en geen opgevraagde haven; bij
         een fout kan dat wel, hooguit 7 dagen.
       - **Foto in Nederland:** PDOK-luchtfoto, 5 tot 8 cm (CC BY 4.0). Over de grens leeg. PDOK
-        bewaart IP-adres en aanvraag. De precieze bronvermelding nog uitzoeken voor de foto's erin komen.
+        bewaart IP-adres en aanvraag. Vermelding: "Naamsvermelding verplicht, Beeldmateriaal.nl"
+        (metadata van de maker in het Nationaal Georegister, ook die van de jaargang 2026).
       - **Foto elders:** EOxCloudless 2016, 10 m per pixel (CC BY 4.0; latere jaren niet, die zijn
         niet-commercieel). Vermelding: "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH
-        (Contains modified Copernicus Sentinel data 2016 & 2017)". Van dichtbij wazig.
+        (Contains modified Copernicus Sentinel data 2016 & 2017)". Van dichtbij wazig. EOX raadt aan de
+        tegels op het apparaat te bewaren en aanvragen te spreiden; een vaste limiet is er niet. EOX
+        bewaart IP-adres en aanvraag, meestal korter dan een jaar.
       - Niet: Esri, Google en tile.openstreetmap.org (daar is bewaren verboden).
 - **Voorwaarde van de gebruiker:** de app haalt nooit vanzelf iets op, ook niet als je op een haven
   klikt. Alleen de knop rechtsboven op de wereldbol downloadt de detailkaart. Daarna staat die op de
@@ -130,7 +133,20 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
       downloaden; en bij Instellingen → Gegevens een lijst van de kaarten, met grootte en een knop
       om ze te verwijderen. Annuleren, stoppen, de vraag bij 5 MB, bewaren en verwijderen zijn getest
       in een losse testversie van de Mac-app. Op Windows is de detailkaart nog niet getest.
-- [ ] Foto ophalen na een klik en lokaal bewaren.
+- [x] Foto ophalen na een klik en lokaal bewaren. De knop "Foto downloaden" komt er zodra de haven een
+      detailkaart heeft, want die weet waar het water en de kades zijn. Eerst de witte strook met
+      oppervlakte en grootte, dan pas downloaden; met annuleren, stoppen en verwijderen bij
+      Instellingen → Gegevens. "Kaart tonen" en "Foto tonen" wisselen. De foto ligt over de kaart: waar
+      PDOK leeg is (over de grens en op zee) blijft de kaart zichtbaar.
+      - Keuze van de gebruiker: scherp, hooguit 60 MB. PDOK gaat tot 1 km van het havenwater, met de
+        scherpste tegels (ongeveer 40 cm per pixel) alleen langs oevers en kades. Past een heel grote
+        haven niet, dan blijft het deel ver van het havenpunt grover. EOX gaat tot 4 km.
+      - Met de vaarweg naar zee is een vinkje in de witte balk, als de kaart die vaarweg ook heeft.
+      - Gemeten: Harlingen 10 MB, Terneuzen 40 MB, Goole met de hele Humber 6 MB. De schatting komt
+        uit een steekproef van ongeveer 1 MB en zat bij twee havens binnen 3%.
+      - Inzoomen kan nu tot 20 cm per pixel. Bestanden in `port-photos`; ook niet in de export.
+      - Tegels kiezen: `portPhoto.ts`; tekenen: `drawPortPhoto.ts` en `photoTiles.ts`; ophalen:
+        `port_map.rs`. Getest in een losse testversie van de Mac-app, niet op Windows.
 - [ ] Afmetingen per schip; schip op schaal plaatsen, draaien en verhalen.
 - [ ] Stageoverzicht als PDF.
 - [ ] Export en import, teksten in zes talen, alle controles.
