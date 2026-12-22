@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aboardOn, monthGrid } from "./calendarGrid";
-import { expiredOn, internshipDaysOn, internshipGoalDate, internshipStatus, isInternshipGoal } from "./internship";
+import { expiredOn, internshipDaysOn, internshipGoalDate, internshipStatus, isInternshipGoal, parseInternshipPeriod } from "./internship";
 import type { OverviewItem } from "./overview";
 import type { SeaService } from "./seaTime";
 
@@ -38,6 +38,34 @@ describe("internship days", () => {
   it("accepts whole goals only", () => {
     expect([1, 150, 2000].every(isInternshipGoal)).toBe(true);
     expect([0, -1, 1.5, 2001, NaN].some(isInternshipGoal)).toBe(false);
+  });
+});
+
+describe("internship period", () => {
+  const period = { from: "2026-09-01", to: "2027-01-31" };
+  it("counts all sea time within it on any vessel, ticked or not, and nothing outside", () => {
+    // 1-30 September (30 of the days aboard ship 1) and 21 October to today (63).
+    const list = [s(1, "2026-08-01", "2026-09-30", 0), s(2, "2026-10-21", null, 0), s(3, "2026-01-01", "2026-03-31", 1)];
+    expect(internshipStatus(list, 120, TODAY, period)).toMatchObject({
+      days: 93, missing: 27, goalDate: "2027-01-18", period: { id: 2 }, daysAtEnd: 133, vessels: [["Ship 1", 30], ["Ship 2", 63]],
+    });
+  });
+  it("has no goal date after the last day, which itself still counts", () => {
+    const list = [s(1, "2026-10-21", null)];
+    expect(internshipDaysOn(list, "2027-06-01", period)).toBe(103);
+    expect(internshipGoalDate(list, 103, period)).toBe("2027-01-31");
+    expect(internshipGoalDate(list, 104, period)).toBeNull();
+  });
+  it("ignores an open period that starts after the internship", () => {
+    expect(internshipStatus([s(1, "2027-03-01", null)], 150, TODAY, period)).toMatchObject({ days: 0, period: null, daysAtEnd: 0, vessels: [] });
+  });
+  it("works before the internship starts and without any sea time", () => {
+    expect(internshipStatus([s(1, "2026-08-01", null)], 150, "2026-08-15", period)).toMatchObject({ days: 0, goalDate: "2027-01-28" });
+    expect(internshipStatus([], 150, TODAY, period)).toMatchObject({ days: 0, missing: 150, goalDate: null });
+  });
+  it("reads only real periods", () => {
+    expect(parseInternshipPeriod("2026-09-01/2027-01-31")).toEqual(period);
+    for (const bad of [undefined, "", "2026-09-01", "2027-01-31/2026-09-01", "2026-02-30/2026-03-01", "2026-01-01/2026-02-01/x"]) expect(parseInternshipPeriod(bad)).toBeNull();
   });
 });
 

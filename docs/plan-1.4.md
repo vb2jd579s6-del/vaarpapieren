@@ -11,6 +11,9 @@ versienummer niet verhogen zonder dat de gebruiker erom vraagt.
   Ontwerp: https://claude.ai/artifact/9HPh527x5GEhxehGj4Cito (artboard A). Het schild blijft.
 - **Stagedagen:** doel in dagen, standaard 150 en aan te passen. Meerdere periodes tellen samen;
   per periode kies je of die meetelt. Aan- en afmonsterdag tellen allebei mee.
+- **Stageperiode** (op verzoek, na 1.4.0): begin- en einddatum van de stage, beide inbegrepen. Is die
+  ingevuld, dan telt alle vaartijd daarbinnen mee, op elk schip, en doet het vinkje per periode niet
+  meer mee. Zonder stageperiode blijft het vinkje gelden.
 - **Afmonsteren:** de app rekent de vroegste datum uit waarop het doel gehaald is. Daarnaast is er
   een geplande datum in te vullen, los van de echte afmonsterdatum.
 - **Kalender:** maand- en jaarweergave.
@@ -41,6 +44,7 @@ Toevoegen is geen tabblad meer maar een knop rechtsboven; hij wipt nog steeds bi
 formulier. Het tabblad Reizen komt in 1.5.
 
 ## 1.5 — reizen en wereldkaart
+- [x] Stageperiode instellen onder Loopbaan; alle schepen daarbinnen tellen samen, met dagen per schip.
 - [ ] Schepenlijst, gevuld vanuit de bestaande periodes.
 - [ ] Havenlijst met ligging; bron en licentie controleren.
 - [ ] Overtochten invoeren en bewerken; port stays afleiden (getest); ook in de kalender.

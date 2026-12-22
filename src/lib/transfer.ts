@@ -53,6 +53,7 @@ const TRANSFERRED_SETTINGS: string[] = [
   SETTING_KEYS.holderName,
   SETTING_KEYS.careerRole,
   SETTING_KEYS.internshipGoal,
+  SETTING_KEYS.internshipPeriod,
 ];
 
 export async function buildExport(db: Db, appVersion: string, now = new Date()): Promise<ExportManifest> {

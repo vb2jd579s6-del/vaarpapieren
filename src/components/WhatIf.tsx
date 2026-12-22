@@ -22,12 +22,13 @@ interface WhatIfProps {
 export function WhatIf({ status, period, services, documents, today, onPlan }: WhatIfProps) {
   const first = period.sign_on > today ? period.sign_on : today;
   const planned = period.planned_sign_off;
-  const latest = [first, status.goalDate ?? first, planned ?? first].sort()[2];
+  const end = status.internship?.to ?? first;
+  const latest = [first, status.goalDate ?? first, planned ?? first, end].sort()[3];
   const max = daysBetween(first, latest) + EXTRA_DAYS;
-  const [chosen, setChosen] = useState(planned ?? status.goalDate ?? first);
+  const [chosen, setChosen] = useState(planned ?? status.goalDate ?? end);
   const date = chosen < first ? first : chosen;
 
-  const days = internshipDaysOn(services, date);
+  const days = internshipDaysOn(services, date, status.internship);
   const extra = days - status.goal;
   const expired = expiredOn(documents, date).map((i) => i.documentClass.name);
 
