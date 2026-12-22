@@ -29,6 +29,11 @@ tauri-plugin-dialog = "2.8.3"
 tauri-plugin-fs = "2.7.1"
 tauri-plugin-single-instance = "2.5.4"
 zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Downloading the map of a port (src/port_map.rs); the same versions tauri-plugin-updater uses.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+flate2 = "1"
 
 # The same SQLite as tauri-plugin-sql uses in the app, to test the migrations with (src/lib.rs).
 [dev-dependencies]
