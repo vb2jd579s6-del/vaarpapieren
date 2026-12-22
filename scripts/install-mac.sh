@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Vaarpapieren and installs it in /Applications, replacing an earlier version.
-# Your documents and settings live in ~/Library/Application Support/nl.tharsis.vaarpapieren
+# Your documents and settings live in the app data folder under ~/Library/Application Support
 # and are not touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."

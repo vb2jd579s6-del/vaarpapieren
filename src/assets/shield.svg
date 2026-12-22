@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 80 94" width="160" height="188">
-  <!-- The Tharsis shield and ship (as in src-tauri/icons/source/app-icon.svg), with a rounded shield outline. -->
+  <!-- The shield and ship (as in src-tauri/icons/source/app-icon.svg), with a rounded shield outline. -->
   <defs>
     <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#4a9496"/>
