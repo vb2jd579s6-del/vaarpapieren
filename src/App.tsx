@@ -15,6 +15,7 @@ import { Career } from "./pages/Career";
 import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
 import { Splash } from "./pages/Splash";
+import "./styles/fonts.css";
 import "./styles/theme.css";
 import "./styles/app.css";
 
