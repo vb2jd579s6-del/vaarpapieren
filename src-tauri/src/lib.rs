@@ -6,6 +6,7 @@ mod lock;
 mod ocr;
 mod data_home;
 mod files;
+mod port_map;
 mod transfer;
 
 use std::time::Duration;
@@ -395,7 +396,10 @@ pub fn run() {
             transfer::backup_data,
             transfer::read_import,
             transfer::finish_import,
-            transfer::save_file
+            transfer::save_file,
+            port_map::download_port_map,
+            port_map::read_port_map,
+            port_map::list_port_maps
         ])
         .setup(|app| {
             setup_tray(app.handle())?;

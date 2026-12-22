@@ -21,6 +21,10 @@ export interface LatLon {
 
 /** As close as the satellite image is sharp: 2 km per pixel. */
 export const MAX_RADIUS = 3400;
+/** As close as a port with a downloaded map can be seen: 1 metre per pixel. */
+export const PORT_RADIUS = 6_371_000;
+/** Within this angle of such a port one may look around freely: 15 km, as far as its map goes. */
+const PORT_REACH = 15 / 6371;
 /** The radius on the continent height. */
 export const CONTINENT_RADIUS = 1900;
 /** Tilting further would turn the globe upside down. */
@@ -31,12 +35,31 @@ export const wholeRadius = ({ width, height }: Size) => Math.max(80, Math.min(wi
 
 const wrap = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
-export function limitView(view: View, size: Size): View {
-  return {
-    lat: Math.max(-MAX_LAT, Math.min(MAX_LAT, view.lat)),
-    lon: wrap(view.lon),
-    radius: Math.min(MAX_RADIUS, Math.max(wholeRadius(size), view.radius)),
-  };
+/**
+ * How far one can zoom in here. `mapped` are the ports with a downloaded map: further in than the
+ * satellite image, one of them has to stay in the window, as there is nothing to see elsewhere.
+ */
+export function maxRadius(place: LatLon, size: Size, mapped: readonly LatLon[]): number {
+  let radius = MAX_RADIUS;
+  for (const port of mapped) {
+    const away = distance(place, port);
+    radius = Math.max(radius, away <= PORT_REACH ? PORT_RADIUS : Math.min(PORT_RADIUS, Math.min(size.width, size.height) / 2 / away));
+  }
+  return radius;
+}
+
+export function limitView(view: View, size: Size, mapped: readonly LatLon[] = []): View {
+  const place = { lat: Math.max(-MAX_LAT, Math.min(MAX_LAT, view.lat)), lon: wrap(view.lon) };
+  return { ...place, radius: Math.min(maxRadius(place, size, mapped), Math.max(wholeRadius(size), view.radius)) };
+}
+
+/** Moves the middle, and stops where the zoom would have to change (see maxRadius). */
+export function moveBy(view: View, lat: number, lon: number, size: Size, mapped: readonly LatLon[] = []): View {
+  for (const [north, east] of [[lat, lon], [0, lon], [lat, 0]]) {
+    const next = limitView({ ...view, lat: view.lat + north, lon: view.lon + east }, size, mapped);
+    if (next.radius >= view.radius || view.radius <= MAX_RADIUS) return next;
+  }
+  return view;
 }
 
 export type Vector = readonly [number, number, number];
@@ -81,20 +104,20 @@ export function unproject(view: View, px: number, py: number): LatLon | null {
 }
 
 /** Turns the globe along with a drag of dx, dy pixels. */
-export function dragBy(view: View, dx: number, dy: number, size: Size): View {
+export function dragBy(view: View, dx: number, dy: number, size: Size, mapped: readonly LatLon[] = []): View {
   const perPixel = 1 / view.radius / RAD;
-  return limitView({ ...view, lon: view.lon - (dx * perPixel) / Math.max(0.25, Math.cos(view.lat * RAD)), lat: view.lat + dy * perPixel }, size);
+  return moveBy(view, dy * perPixel, (-dx * perPixel) / Math.max(0.25, Math.cos(view.lat * RAD)), size, mapped);
 }
 
 /** Zooms by `factor` while the place under the cursor stays there; px and py are from the middle. */
-export function zoomAt(view: View, factor: number, px: number, py: number, size: Size): View {
+export function zoomAt(view: View, factor: number, px: number, py: number, size: Size, mapped: readonly LatLon[] = []): View {
   const under = unproject(view, px, py);
-  let next = limitView({ ...view, radius: view.radius * factor }, size);
+  let next = limitView({ ...view, radius: view.radius * factor }, size, mapped);
   if (!under) return next;
   for (let i = 0; i < 4; i++) {
     const now = project(next, under);
     if (now.front <= 0) break;
-    next = dragBy(next, px - now.x, py - now.y, size);
+    next = dragBy(next, px - now.x, py - now.y, size, mapped);
   }
   return next;
 }
@@ -120,13 +143,12 @@ export function fitView(places: LatLon[], size: Size): View {
   return limitView({ ...middle, radius: Math.min(CONTINENT_RADIUS, (Math.min(size.width, size.height) * 0.36) / Math.max(1e-6, Math.sin(widest))) }, size);
 }
 
-/** Between two views: turns the short way around. */
+/** Between two views: turns the short way around, and goes straight at a place that is far closer by. */
 export function between(a: View, b: View, part: number): View {
-  return {
-    lat: a.lat + (b.lat - a.lat) * part,
-    lon: wrap(a.lon + wrap(b.lon - a.lon) * part),
-    radius: a.radius * (b.radius / a.radius) ** part,
-  };
+  const radius = a.radius * (b.radius / a.radius) ** part;
+  const zooms = Math.abs(Math.log(b.radius / a.radius)) > 0.01;
+  const turn = zooms ? (1 / a.radius - 1 / radius) / (1 / a.radius - 1 / b.radius) : part;
+  return { lat: a.lat + (b.lat - a.lat) * turn, lon: wrap(a.lon + wrap(b.lon - a.lon) * turn), radius };
 }
 
 /** Mercator, from 0 to 1, with y 0 in the far north: how land.json and the satellite tiles are cut. */
