@@ -11,7 +11,7 @@ import { areaPoints, areaView, closeView, DRAWN_FROM, mapId, type MapArea } from
 import type { PortVisit, VisitedPort } from "../lib/domain/visitedPorts";
 import { drawPortMap, MAP_LAND, MAP_SEA, type Box, type Circle } from "../lib/drawPortMap";
 import { loadLand, satelliteTile, TILE_SIZE, TILE_ZOOMS, type Land } from "../lib/mapImages";
-import { downloadPortMap, findPortMaps, onPortMaps, portMaps, readPortMap } from "../lib/portMaps";
+import { cancelPortMap, downloadPlan, findPortMaps, onPortMaps, planPortMap, portMaps, readPortMap } from "../lib/portMaps";
 import { countryName } from "../lib/ports";
 
 interface Place extends VisitedPort {
@@ -201,6 +201,20 @@ function draw(ctx: CanvasRenderingContext2D, land: Land | null, places: Place[],
   ctx.restore();
 }
 
+/** The strip that a map would cover, in white, to see its size before downloading it. */
+function drawPlan(ctx: CanvasRenderingContext2D, points: LatLon[], view: View) {
+  const wide = Math.max(2, MAP_REACH * view.radius);
+  const path = new Path2D();
+  for (const point of points) {
+    const { x, y, front } = project(view, point);
+    if (front <= 0) continue;
+    path.moveTo(x + wide, y);
+    path.arc(x, y, wide, 0, 2 * Math.PI);
+  }
+  ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+  ctx.fill(path);
+}
+
 type Side = "below" | "above" | "right" | "left";
 
 /** Where each name fits without covering another name or port; the most recent ports go first. */
@@ -233,6 +247,11 @@ const MAP_SOURCE = [
   ["Data from OpenStreetMap", "https://www.openstreetmap.org/copyright"],
 ] as const;
 
+function selectedId(places: Place[], selected: string | null): string | null {
+  const place = places.find((p) => p.key === selected);
+  return place ? mapId(place.port) : null;
+}
+
 /** A globe in grey to turn around, lit up around every port the user has been to. */
 export function Globe({ visited }: { visited: VisitedPort[] }) {
   const m = t.voyages.globe;
@@ -257,7 +276,9 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
       }),
     [visited, maps.saved],
   );
-  const mapped = useMemo(() => places.flatMap((p) => p.strip), [places]);
+  const plan = maps.plan && maps.plan.id === selectedId(places, selected) ? maps.plan : null;
+  const planned = useMemo(() => (plan ? areaPoints(plan.area) : []), [plan]);
+  const mapped = useMemo(() => [...places.flatMap((p) => p.strip), ...planned], [places, planned]);
   /** For after a download, when the user may have chosen another port or have left. */
   const latest = useRef<{ selected: string | null; moveTo: (view: View) => void } | null>(null);
   const unplaced = visited.filter((v) => !v.port).map((v) => v.ref.name);
@@ -268,6 +289,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     return () => {
       cancelAnimationFrame(animation.current);
       latest.current = null;
+      cancelPortMap();
     };
   }, []);
 
@@ -292,7 +314,8 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     const [w, h] = [Math.round(size.width * dpr), Math.round(size.height * dpr)];
     if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
     draw(ctx, land, places, selected, view, size, dpr, redraw);
-  }, [land, places, selected, view, size, ready, redraw]);
+    if (planned.length > 0) drawPlan(ctx, planned, view);
+  }, [land, planned, places, selected, view, size, ready, redraw]);
 
   const zoomBy = useCallback((factor: number, dx: number, dy: number) => {
     cancelAnimationFrame(animation.current);
@@ -357,15 +380,26 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
     latest.current = { selected, moveTo };
   });
 
-  /** The only thing that uses the internet here, and only from its own button. */
-  const download = async (place: Place, withFairway: boolean) => {
-    const area = await downloadPortMap(place.port, withFairway);
+  const show = (place: Place, { fairway, harbour }: MapArea) => {
     const now = latest.current;
-    if (area && size && now?.selected === place.key) now.moveTo(area.fairway ? areaView([place.port, ...areaPoints(area)], size) : closeView(place.port, size));
+    if (size && now?.selected === place.key) now.moveTo(areaView([place.port, ...areaPoints({ harbour, fairway })], size));
+  };
+  /** These two are all that uses the internet here, and only from their own buttons: first a look at the size, then the map. */
+  const lookAt = async (place: Place, withFairway: boolean) => {
+    const next = await planPortMap(place.port, withFairway);
+    if (next) show(place, next.area);
+  };
+  const download = async (place: Place) => {
+    const done = await downloadPlan();
+    if (done) show(place, done.area);
+  };
+  const cancel = () => {
+    cancelPortMap();
+    if (view && !chosen?.area) moveTo({ ...view, radius: Math.min(view.radius, CONTINENT_RADIUS) });
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button, .map-card")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, .map-card, .map-plan")) return;
     cancelAnimationFrame(animation.current);
     drag.current = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -446,10 +480,10 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
             <button className="btn btn-small" disabled>
               {busy === null ? m.preparing : m.downloading(Math.floor(busy * 100))}
             </button>
-          ) : (
+          ) : plan ? null : (
             <>
               {!chosen?.area && places.length > 0 && (
-                <button className="btn btn-small" disabled={!chosen} title={chosen ? m.downloadHint : m.chooseFirst} onClick={() => chosen && download(chosen, false)}>
+                <button className="btn btn-small" disabled={!chosen} title={chosen ? m.downloadHint : m.chooseFirst} onClick={() => chosen && lookAt(chosen, false)}>
                   {m.download}
                 </button>
               )}
@@ -459,7 +493,7 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
                 </button>
               )}
               {chosen && !chosen.area?.fairway && (
-                <button className="btn btn-small" title={m.fairwayHint} onClick={() => download(chosen, true)}>
+                <button className="btn btn-small" title={m.fairwayHint} onClick={() => lookAt(chosen, true)}>
                   {m.fairway}
                 </button>
               )}
@@ -491,6 +525,19 @@ export function Globe({ visited }: { visited: VisitedPort[] }) {
             </button>
           )}
         </div>
+
+        {plan && chosen && (
+          <div className="map-plan" role="group" aria-label={m.download}>
+            <span>{m.planArea(Math.round(plan.size))}</span>
+            <span>{m.planFile(Math.max(1, Math.round(plan.bytes / 1e6)))}</span>
+            <button className="btn btn-small" onClick={cancel}>
+              {t.actions.cancel}
+            </button>
+            <button className="btn btn-small btn-primary" autoFocus onClick={() => download(chosen)}>
+              {m.planConfirm}
+            </button>
+          </div>
+        )}
 
         {problem && (
           <p className="map-error" role="alert">

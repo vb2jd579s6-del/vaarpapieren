@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rows from "../../assets/ports.json";
 import { between, distance, dragBy, limitView, MAP_REACH, MAX_RADIUS, maxRadius, mercator, PORT_RADIUS, project, zoomAt, type LatLon, type View } from "./globe";
-import { areaView, closeView, flatPoint, flatten, mapId, mapTiles, nearestTo, readArea, tileKey, tilesInView, unpackTiles, writeArea } from "./portMap";
+import { areaSize, areaView, closeView, estimateBytes, flatPoint, flatten, mapId, mapTiles, nearestTo, readArea, sampleTiles, tileKey, tilesInView, unpackTiles, writeArea } from "./portMap";
 import { portFrom, type PortRow } from "./ports";
 
 const size = { width: 1200, height: 700 };
@@ -48,6 +48,30 @@ describe("tiles of a port", () => {
   });
   it("have a name that is safe as a file name", () => {
     expect(mapId({ lat: -4.05, lon: 39.63 })).toBe("-40500_396300");
+  });
+});
+
+describe("size of a map before downloading it", () => {
+  it("is the strip around the water in square kilometres, counting overlap once", () => {
+    const circle = Math.PI * 16;
+    for (const lat of [0, 53, 75]) expect(areaSize([{ lat, lon: 5 }]) / circle).toBeCloseTo(1, 1);
+    expect(areaSize([singapore, singapore])).toBe(areaSize([singapore]));
+    // 20 km along the equator, across the date line: a rectangle with half a circle on both ends.
+    const line = Array.from({ length: 21 }, (_, i) => ({ lat: 0, lon: ((179.9 + i / 111.19 + 180) % 360) - 180 }));
+    expect(areaSize(line) / (20 * 8 + circle)).toBeCloseTo(1, 1);
+  });
+  it("is estimated from the coarse tiles and a few fine ones", () => {
+    const tiles = alone(singapore);
+    // Twice as much on the map in the east as in the west.
+    const real = ({ z, x }: { z: number; x: number }) => (1000 * (x / 2 ** z > (singapore.lon + 180) / 360 ? 2 : 1) * 80) / 2 ** Math.max(0, z - 12);
+    const samples = sampleTiles(tiles);
+    expect(samples.length).toBeLessThanOrEqual(20);
+    const known = new Map([...tiles.filter((t) => t.z === 12), ...samples].map((t) => [tileKey(t), real(t)]));
+    const fine = tiles.filter((t) => t.z >= 12);
+    const total = fine.reduce((sum, t) => sum + real(t), 0) * 0.66;
+    expect(estimateBytes(fine, known) / total).toBeGreaterThan(0.8);
+    expect(estimateBytes(fine, known) / total).toBeLessThan(1.25);
+    expect(estimateBytes(tiles, new Map())).toBeGreaterThan(0);
   });
 });
 
