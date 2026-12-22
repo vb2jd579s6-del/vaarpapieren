@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_LANGUAGE, LANGUAGES, setLanguage, type Language } from "../i18n";
-import { searchPorts } from "./domain/ports";
+import { findPort, portsWithCode, searchPorts } from "./domain/ports";
 import { countryName, loadPorts } from "./ports";
 
 const names = async (text: string) => searchPorts(await loadPorts(), text, countryName).map((p) => p.name);
@@ -8,10 +8,10 @@ const names = async (text: string) => searchPorts(await loadPorts(), text, count
 describe("port list", () => {
   afterEach(() => setLanguage(DEFAULT_LANGUAGE));
 
-  it("is complete: unique numbers, real positions and valid codes", async () => {
+  it("is complete: unique by number and name, real positions and valid codes", async () => {
     const ports = await loadPorts();
     expect(ports.length).toBeGreaterThan(3800);
-    expect(new Set(ports.map((p) => p.id)).size).toBe(ports.length);
+    expect(new Set(ports.map((p) => `${p.id} ${p.name}`)).size).toBe(ports.length);
     for (const p of ports) {
       expect(p.name).not.toBe("");
       expect(p.country).toMatch(/^[A-Z]{2}$/);
@@ -20,6 +20,28 @@ describe("port list", () => {
     }
     // Two ports share a number with another one in the source and must not be lost.
     expect(ports.filter((p) => ["Lekki", "Khalifa", "Escravos Oil Terminal"].includes(p.name))).toHaveLength(3);
+  });
+
+  it("keeps the real number of ports that share it, and offers them all", async () => {
+    const ports = await loadPorts();
+    const withCode = (code: string) => portsWithCode(ports, code).map((p) => p.name);
+    expect(withCode("46135")).toEqual(["Lekki", "Escravos Oil Terminal"]);
+    expect(withCode("48277")).toEqual(["Khalifa", "Jazirat Das"]);
+    expect(withCode("us glc")).toEqual(["Gloucester", "Gloucester"]);
+    expect(withCode("NLRTM")).toEqual(["Rotterdam"]);
+    expect(withCode("")).toEqual([]);
+    expect(findPort(ports, 46135, "Lekki")).toMatchObject({ locode: "NGLKK" });
+    expect(findPort(ports, 46135, "Escravos Oil Terminal")).toMatchObject({ locode: "NGESC" });
+    expect(findPort(ports, null, "Lekki")).toBeUndefined();
+  });
+
+  it("has the large ports, also under their common spelling", async () => {
+    const wanted = `Moerdijk,Maasvlakte,Rotterdam,Amsterdam,Shanghai,Yangshan,Caofeidian,Nansha,Shenzhen,Ningbo,Busan,Kaohsiung,Incheon,Haiphong,Cai Mep,
+      Penang,Singapore,Jeddah,Fujairah,Jubail,Khalifa,Lekki,Ngqura,Piraeus,London Gateway,Ust-Luga,Baku,Aktau,Pecem,Acu,Navegantes,Caucedo,South Louisiana`;
+    const missing: string[] = [];
+    for (const name of wanted.split(/,\s*/)) if ((await names(name)).length === 0) missing.push(name);
+    expect(missing).toEqual([]);
+    expect((await names("moerdijk"))[0]).toBe("Moerdijk");
   });
 
   it("places Rotterdam where it is", async () => {
@@ -35,7 +57,7 @@ describe("port list", () => {
     expect((await names("helder"))[0]).toBe("Den Helder");
     expect((await names("  ANTWERP "))[0]).toBe("Antwerpen");
     expect(await names("nederland")).toContain("Rotterdam");
-    expect(await names("rotterdam nederland")).toEqual(["Rotterdam"]);
+    expect((await names("rotterdam nederland"))[0]).toBe("Rotterdam");
   });
 
   it("puts an exact name before longer ones and large ports first", async () => {
