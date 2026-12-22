@@ -31,11 +31,14 @@ versienummer niet verhogen zonder dat de gebruiker erom vraagt.
 - [x] Gekozen stijl in `theme.css` en `app.css`, op alle pagina's.
 - [x] Migratie: meetellen voor stage en geplande afmonsterdatum per periode; doel als instelling.
 - [x] Rekenwerk (getest): stagedagen, vroegste afmonsterdatum, stand op een gekozen datum.
-- [ ] Startpagina: aftelring, schip, papieren die bijna verlopen.
-- [ ] Kalender met maand- en jaarweergave.
-- [ ] "Wat als ik later afmonster?" met stagedagen en verlopen papieren op die datum.
-- [ ] Export en import uitbreiden; oudere exports blijven importeerbaar.
-- [ ] Teksten in zes talen, alle controles.
+- [x] Startpagina: aflezing van de stagedagen, schip, papieren die bijna verlopen.
+- [x] Kalender met maand- en jaarweergave.
+- [x] "Wat als ik later afmonster?" met stagedagen en verlopen papieren op die datum.
+- [x] Export en import uitbreiden; oudere exports blijven importeerbaar.
+- [x] Teksten in zes talen, alle controles.
+
+Toevoegen is geen tabblad meer maar een knop rechtsboven; hij wipt nog steeds bij een half ingevuld
+formulier. Het tabblad Reizen komt in 1.5.
 
 ## 1.5 — reizen en wereldkaart
 - [ ] Schepenlijst, gevuld vanuit de bestaande periodes.

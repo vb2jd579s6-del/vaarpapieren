@@ -15,11 +15,13 @@ import { Career } from "./pages/Career";
 import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
 import { Splash } from "./pages/Splash";
+import { Start } from "./pages/Start";
+import shield from "./assets/shield.svg";
 import "./styles/fonts.css";
 import "./styles/theme.css";
 import "./styles/app.css";
 
-type Page = "overview" | "add" | "career" | "settings";
+type Page = "start" | "overview" | "add" | "career" | "settings";
 
 function GearIcon() {
   return (
@@ -39,7 +41,7 @@ interface AppProps {
 
 export default function App({ initialTabsPosition, initiallyActivated, initialLockEnabled }: AppProps) {
   const [showSplash, setShowSplash] = useState(true);
-  const [page, setPage] = useState<Page>("overview");
+  const [page, setPage] = useState<Page>("start");
   /** Mirrors the active language so a switch re-renders everything with the new texts. */
   const [lang, setLang] = useState<Language>(language);
   const [tabsPosition, setTabsPosition] = useState(initialTabsPosition);
@@ -111,16 +113,27 @@ export default function App({ initialTabsPosition, initiallyActivated, initialLo
   if (!activated) return <Activation onActivated={markActivated} />;
   if (locked) return <LockScreen onUnlocked={() => setLocked(false)} />;
 
-  const tabs: TabItem<"overview" | "add" | "career">[] = [
+  const tabs: TabItem<"start" | "overview" | "career">[] = [
+    { id: "start", label: t.tabs.start },
     { id: "overview", label: t.tabs.overview },
-    { id: "add", label: t.tabs.add, attention: addHasDraft },
     { id: "career", label: t.tabs.career },
   ];
 
   return (
     <div className="shell">
       <header className={`topbar tabs-${tabsPosition}`}>
-        <Tabs items={tabs} active={page === "settings" ? null : page} onChange={setPage} />
+        <div className="brand">
+          <img src={shield} alt="" />
+          <strong>{t.app.name}</strong>
+        </div>
+        <Tabs items={tabs} active={page === "settings" || page === "add" ? null : page} onChange={setPage} />
+        <button
+          className={`btn add-btn${addHasDraft && page !== "add" ? " tab-attention" : ""}`}
+          aria-pressed={page === "add"}
+          onClick={() => setPage("add")}
+        >
+          <span aria-hidden="true">+</span> {t.tabs.add}
+        </button>
         <button
           className="icon-btn settings-btn"
           title={t.tabs.settings}
@@ -131,7 +144,14 @@ export default function App({ initialTabsPosition, initiallyActivated, initialLo
           <GearIcon />
         </button>
       </header>
-      <main className="content">
+      <main className={`content${page === "start" ? " content-start" : ""}`}>
+        {page === "start" && (
+          <Start
+            onCareer={() => setPage("career")}
+            onDocuments={() => setPage("overview")}
+            onDocument={(versionId) => (setFocus({ versionId, nonce: Date.now() }), setPage("overview"))}
+          />
+        )}
         {page === "overview" && <Overview key={focus?.nonce} focusVersionId={focus?.versionId} onAdd={() => setPage("add")} />}
         <div hidden={page !== "add"}>
           <Add
