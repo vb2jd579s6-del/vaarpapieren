@@ -114,6 +114,9 @@ voorstel uit; ontbreekt er iets, dan moet het eerst worden aangevuld.
 - [x] Rivierhavens erbij, op verzoek: 28 havens aan de Rijn, Trent, Ouse, Maas en Waal, zoals Duisburg,
       Stürzelberg, Köln, Basel en Flixborough (Wikidata). De lijst telt nu 3912 havens.
       `scripts/build-ports.py` werkt ook zonder de World Port Index, voor alleen extra havens.
+- [x] Europese havens aangevuld, op verzoek (23 december 2026, na 1.6.1): 585 erbij, zoals Erith, Kinsale en
+      Lindø (Wikidata), en 109 havens ook onder hun huidige naam (`scripts/extra-names.csv`). De lijst telt nu
+      4497 havens. Bij gelijke namen gaat de Europese haven voor.
 - [x] De lichte cirkel rond een bezochte haven is half zo groot, op verzoek.
 - [x] Op verzoek: de detailkaart is een strook van hooguit 4 km langs het havenwater, geen cirkel meer.
       De app volgt het water van kade naar kade: Rotterdam loopt zo van Ridderkerk tot de Maasvlakte.

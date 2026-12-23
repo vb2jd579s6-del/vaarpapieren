@@ -1,5 +1,5 @@
 import { addDays, daysBetween, isValidIsoDate } from "./dates";
-import { fold, type Port } from "./ports";
+import { fold, inEurope, type Port } from "./ports";
 import { MONTH_NAMES } from "./scanInfo";
 import type { Vessel } from "./vessels";
 import { linesOf, type TableRow } from "./voyageTable";
@@ -71,7 +71,8 @@ const NUMBERS: Record<string, number> = {};
 /** Ports whose name is also an ordinary word: only taken as a port after "in", "to" and so on, or when nothing else fits. */
 const ORDINARY = words(`alta amble bar bath bed berg bethel bon bona bone bowling brake bud cardinal colon convent cork drag empire ende eureka
   faro fortune friendship hals homer leer linden male manta mega mobile moss nice orange par para patron police providence
-  ream reserve rome rota sauce split superior supe todd turbo vita waterfall wick banana anchorage chin coo jordan`);
+  ream reserve rome rota sauce split superior supe todd turbo vita waterfall wick banana anchorage chin coo jordan
+  boom born doel essen hel mol nes norden worms peel tau stein haren kats rees verden muros navia redon roses barth stade puck velas hydra cee lom`);
 /** What can follow "in" with a capital and is no port. */
 const NO_PORT_NAME = words(`droogdok dok dock drydock dry haven hafen port puerto werf werft scheepswerf trockendock reede rede ankerplaats dique cale
   reparatie reparatur ballast maandag dinsdag woensdag donderdag vrijdag zaterdag zondag monday tuesday wednesday thursday friday saturday sunday
@@ -197,7 +198,13 @@ function portIndex(ports: Port[]): { find: (key: string) => Port[]; named: (name
     const port = ports.filter((p) => p.name === name).sort((a, b) => b.size - a.size)[0];
     if (port) add(alias, port, false);
   }
-  const weight = (k: { port: Port; own: boolean }) => k.port.size + (k.own ? 1.5 : 0);
+  // "Dover" is "Dover Harbor" as well: without it, only the one in Australia would be found.
+  for (const port of ports) {
+    const short = nameKey(port.name).replace(ADDITION, "");
+    if (inEurope(port) && byName.has(short)) add(short, port, false);
+  }
+  // The app is used by seafarers in Europe, so of two ports with one name the European one comes first.
+  const weight = (k: { port: Port; own: boolean }) => k.port.size + (k.own ? 1.5 : 0) + (inEurope(k.port) ? 5 : 0);
   const find = (key: string) => [...(byName.get(key) ?? [])].sort((a, b) => weight(b) - weight(a)).map((k) => k.port);
   const byShortName = new Map<string, Port[]>();
   for (const port of ports) {
@@ -291,8 +298,8 @@ function tokenize(text: string, index: ReturnType<typeof portIndex>, codes: Map<
       for (let n = Math.min(index.longest, list.length - i); n > 0; n--) {
         const [first, last] = [list[i], list[i + n - 1]];
         if (!free(first.at, last.end) || list.slice(i + 1, i + n).some((w, k) => !/^[ .'’-]{1,2}$/.test(text.slice(list[i + k].end, w.at)))) continue;
-        const key = list.slice(i, i + n).map((w) => w.text).join(" ");
         const original = text.slice(first.at, last.end);
+        const key = nameKey(original);
         const code = /^[A-Z]{2} ?[A-Z2-9]{3}$/.test(original) ? codes.get(original.replace(" ", "")) : undefined;
         const ports = code ?? index.find(key);
         if (ports.length === 0 || (!code && (key.length < 3 || !accept(first, key, i, ports[0])))) continue;

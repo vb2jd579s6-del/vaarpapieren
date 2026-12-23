@@ -10,7 +10,9 @@ Without that file, the ports of the index stay as they are and only extra-ports.
 
 Ports missing there come from extra-ports.csv: chosen by hand, positions from Wikidata (CC0). Their
 id is minus the Wikidata number, so it never looks like a World Port Index number. The sizes in that
-file are our own estimate.
+file are our own estimate. For a town it is the position of the town, so near the port but not at the quay.
+
+extra-names.csv has the names under which ports of the index are known today, by number and name.
 
 Two ports in the index can have the same number, so a port is identified by number and name.
 
@@ -76,6 +78,12 @@ ports = read_index(sys.argv[1]) if len(sys.argv) > 1 else [p for p in json.loads
 with open(pathlib.Path(__file__).with_name("extra-ports.csv"), encoding="utf-8", newline="") as f:
     for r in csv.DictReader(f):
         ports.append([-int(r["wikidata"][1:]), r["name"], r["other_names"], r["country"], r["locode"], float(r["lat"]), float(r["lon"]), int(r["size"])])
+
+with open(pathlib.Path(__file__).with_name("extra-names.csv"), encoding="utf-8", newline="") as f:
+    for r in csv.DictReader(f):
+        port = next(p for p in ports if p[0] == int(r["id"]) and p[1] == r["name"])
+        known = [n for n in port[2].split("; ") if n]
+        port[2] = "; ".join(known + [n for n in r["other_names"].split("; ") if n not in known])
 
 ports.sort(key=lambda p: (p[1].lower(), p[0]))
 OUT.write_text("[\n" + ",\n".join(json.dumps(p, ensure_ascii=False, separators=(",", ":")) for p in ports) + "\n]\n", encoding="utf-8")
