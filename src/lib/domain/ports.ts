@@ -24,8 +24,11 @@ export const portFrom = ([id, name, others, country, locode, lat, lon, size]: Po
   id, name, otherNames: others ? others.split("; ") : [], country, locode, lat, lon, size,
 });
 
-/** Lower case without accents, so "Göteborg" and "goteborg" match. */
-export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+/** Letters that are not a plain letter with an accent; written the way the World Port Index does. */
+const LETTERS: Record<string, string> = { ø: "o", æ: "ae", œ: "oe", ð: "d", đ: "d", þ: "th", ł: "l", ß: "ss", ı: "i", ħ: "h" };
+
+/** Lower case without accents, so "Göteborg" and "goteborg" match, and "Rønne" and "ronne". */
+export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[øæœðđþłßıħ]/g, (c) => LETTERS[c]).trim();
 
 /** How well `query` fits a port: lower is better, null is no match. Both sides are folded. */
 function rank(port: Port, country: string, query: string): number | null {
@@ -71,3 +74,6 @@ export function portsWithCode(ports: Port[], text: string): Port[] {
   if (!code) return [];
   return ports.filter((p) => p.locode === code || (p.id > 0 && String(p.id) === code)).sort((a, b) => b.size - a.size || a.name.localeCompare(b.name));
 }
+
+const EUROPE = new Set("NL BE LU DE DK SE NO FI IS FO GB IE IM JE GG FR MC ES PT GI IT MT SI HR BA ME AL GR CY BG RO MD UA PL LT LV EE CH AT CZ SK HU RS".split(" "));
+export const inEurope = (port: Port) => EUROPE.has(port.country);

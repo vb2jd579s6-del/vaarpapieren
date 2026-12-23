@@ -139,12 +139,12 @@ describe("reading a table", () => {
 Buckie | Erith | 01-02-2026 | 14:25 | 02-02-2026 | 16:10
 Erith | Leixões | 03-02-2026 | 07:40 | 09-02-2026 | 21:05
 Leixões | Lindø | 10-02-2026 | | 17-02-2026 | 06:35
-Lindø | Kinsale | 17-02-2026 | 11:50 | 23-02-2026 | 22:15`;
+Lindø | Ergenshuizen | 17-02-2026 | 11:50 | 23-02-2026 | 22:15`;
     expect(short(text)).toEqual([
       "Buckie Harbor 2026-02-01 14:25 > Erith 2026-02-02 16:10",
       "Erith 2026-02-03 07:40 > Porto De Leixoes 2026-02-09 21:05",
       "Porto De Leixoes 2026-02-10 > Lindø 2026-02-17 06:35",
-      "Lindø 2026-02-17 11:50 > Kinsale 2026-02-23 22:15",
+      "Lindø 2026-02-17 11:50 > Ergenshuizen 2026-02-23 22:15",
     ]);
     const { proposals, unused } = read(text);
     expect(unused).toEqual([]);
@@ -188,11 +188,11 @@ Lindø | Kinsale | 17-02-2026 | 11:50 | 23-02-2026 | 22:15`;
     expect(short("Haven | Van | Tot\nErith | 1-2-2026 | 3-2-2026")).toEqual(["= Erith 2026-02-01 > 2026-02-03"]);
   });
   it("asks about a name it does not know when no header says that it is a port", () => {
-    for (const text of ["Rotterdam | Erith | 1-2-2026 | 3-2-2026", "Rotterdam - Erith 1-2-2026 - 3-2-2026"]) {
-      expect(short(text), text).toEqual(["Rotterdam 2026-02-01 > Erith 2026-02-03"]);
+    for (const text of ["Rotterdam | Ergenshuizen | 1-2-2026 | 3-2-2026", "Rotterdam - Ergenshuizen 1-2-2026 - 3-2-2026"]) {
+      expect(short(text), text).toEqual(["Rotterdam 2026-02-01 > Ergenshuizen 2026-02-03"]);
       expect(read(text).proposals[0].doubts, text).toEqual(["unlisted"]);
     }
-    expect(short("Erith - Rotterdam 1-2-2026 - 3-2-2026")).toEqual(["Erith 2026-02-01 > Rotterdam 2026-02-03"]);
+    expect(short("Ergenshuizen - Rotterdam 1-2-2026 - 3-2-2026")).toEqual(["Ergenshuizen 2026-02-01 > Rotterdam 2026-02-03"]);
     expect(short("Rotterdam - Droogdok 5-2-2026 - 15-2-2026")).toEqual(STAY);
     expect(short("Rotterdam | Droogdok | 5-2-2026 | 15-2-2026")).toEqual(STAY);
   });
@@ -237,6 +237,18 @@ describe("names and notes", () => {
   it("keeps the sentence as a note only when it tells more", () => {
     expect(read("Van 5 tot 15 februari 2026 lagen we in Rotterdam").proposals[0].notes).toBe("");
     expect(read("Droogdok Rotterdam, 5-15 feb 2026, nieuwe schroef").proposals[0].notes).toBe("Droogdok Rotterdam, 5-15 feb 2026, nieuwe schroef");
+  });
+  it("knows the ports of Europe by the name they have today, with their own letters", () => {
+    const country = (name: string) => {
+      const { from } = read(`Van | Naar | Vertrek | Aankomst\n${name} | Riga | 1-2-2026 | 3-2-2026`).proposals[0];
+      return ports.find((p) => p.id === from.id && p.name === from.name)?.country;
+    };
+    const expected = {
+      GB: "Erith Buckie Dover Falmouth Portsmouth Boston Runcorn Caernarfon", IE: "Kinsale Wicklow Dundalk", DK: "Lindø Rønne Helsingør Køge Ærøskøbing Aabenraa Næstved",
+      NO: "Tromsø Bodø Florø Måløy Høyanger", IS: "Hafnarfjörður Seyðisfjörður Ísafjörður", PL: "Świnoujście Łeba Elbląg Gdańsk", FR: "Cherbourg Brest Roscoff",
+      DE: "Brunsbüttel Travemünde Stade", ES: "Cartagena Palma Marbella", GI: "Gibraltar", HR: "Rijeka", GR: "Heraklion Mytilene Paros", NL: "Gorinchem Werkendam",
+    };
+    for (const [code, names] of Object.entries(expected)) for (const name of names.split(" ")) expect(country(name), name).toBe(code);
   });
   it("knows everyday names of ports", () => {
     for (const [alias, name] of Object.entries(PORT_ALIASES)) {
