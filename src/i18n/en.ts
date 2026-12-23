@@ -393,6 +393,7 @@ export const en: Messages = {
       doubts: {
         year: "The year is not in your text. Check the dates.",
         port: "More than one port has this name. Check the country.",
+        unlisted: "One of these names is not in the port list. Check that it is a port.",
         aboard: "According to your sea time you were not aboard then. Check the vessel.",
       },
       asNote: "This text is kept as a note.",

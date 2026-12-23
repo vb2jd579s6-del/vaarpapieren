@@ -2,6 +2,7 @@ import { addDays, daysBetween, isValidIsoDate } from "./dates";
 import { fold, type Port } from "./ports";
 import { MONTH_NAMES } from "./scanInfo";
 import type { Vessel } from "./vessels";
+import { linesOf, type TableRow } from "./voyageTable";
 import { parseTime, samePort, type PortRef } from "./voyages";
 
 /**
@@ -27,8 +28,8 @@ export interface VoyageProposal {
   vesselId: number | null;
   /** The sentences it was read from. */
   source: string;
-  /** year: not in the text; port: several have this name. */
-  doubts: ("year" | "port")[];
+  /** year: not in the text; port: several have this name; unlisted: taken for a port, but not in the list. */
+  doubts: ("year" | "port" | "unlisted")[];
 }
 
 export interface VoyageText {
@@ -110,7 +111,7 @@ type Token = { at: number; end: number } & (
   | { type: "time"; time: string }
   | { type: "days"; days: number }
   | { type: "miles"; miles: number }
-  | { type: "port"; ref: PortRef; shared: boolean; before: "from" | "to" | "in" | null }
+  | { type: "port"; ref: PortRef; shared: boolean; unlisted?: boolean; before: "from" | "to" | "in" | null }
   | { type: "vessel"; id: number | null }
   | { type: "arrive" | "depart" | "stay" | "open" | "comma" }
 );
@@ -171,8 +172,14 @@ const wordsOf = (text: string, flat: string): Word[] =>
 
 const nameKey = (name: string) => fold(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
 
-/** Ports by each of their names; the larger ones first, with some preference for a port's own name. */
-function portIndex(ports: Port[]): { find: (key: string) => Port[]; longest: number } {
+/** What the list adds to a name: "Buckie Harbor", "Puerto De Bilbao". */
+const ADDITION = /^(?:puerto|porto|port) (?:de|di|do|da|of) | (?:harbou?r|havn|hamn|ko|gang)$/;
+
+/**
+ * Ports by each of their names; the larger ones first, with some preference for a port's own name.
+ * `named` is for text that is known to be a port: it also takes the name without additions.
+ */
+function portIndex(ports: Port[]): { find: (key: string) => Port[]; named: (name: string) => Port[]; longest: number } {
   const byName = new Map<string, { port: Port; own: boolean }[]>();
   let longest = 1;
   const add = (name: string, port: Port, own: boolean) => {
@@ -192,7 +199,23 @@ function portIndex(ports: Port[]): { find: (key: string) => Port[]; longest: num
   }
   const weight = (k: { port: Port; own: boolean }) => k.port.size + (k.own ? 1.5 : 0);
   const find = (key: string) => [...(byName.get(key) ?? [])].sort((a, b) => weight(b) - weight(a)).map((k) => k.port);
-  return { find, longest };
+  const byShortName = new Map<string, Port[]>();
+  for (const port of ports) {
+    const key = nameKey(port.name);
+    const short = key.replace(ADDITION, "");
+    if (short !== key) byShortName.set(short, [...(byShortName.get(short) ?? []), port].sort((a, b) => b.size - a.size));
+  }
+  const named = (name: string) => {
+    const found = find(nameKey(name));
+    return found.length > 0 ? found : (byShortName.get(nameKey(name).replace(ADDITION, "")) ?? []);
+  };
+  return { find, named, longest };
+}
+
+/** A name that is known to be a port: from the list if it is in there, or else as it is written. */
+function portNamed(name: string, index: ReturnType<typeof portIndex>): { ref: PortRef; shared: boolean } {
+  const ports = index.named(name);
+  return { ref: ports.length > 0 ? { id: ports[0].id, name: ports[0].name } : { id: null, name }, shared: ports.length > 1 };
 }
 
 function tokenize(text: string, index: ReturnType<typeof portIndex>, codes: Map<string, Port[]>, vessels: Vessel[]): Token[] {
@@ -261,6 +284,7 @@ function tokenize(text: string, index: ReturnType<typeof portIndex>, codes: Map<
     const word = before(i);
     return place(i) !== null || (word !== null && (AT.has(word) || ARRIVE.has(word) || DEPART.has(word)));
   };
+  const known = (name: string) => portNamed(name, index);
   /** One pass over the words; `accept` says which names to believe. */
   const findPorts = (accept: (first: Word, key: string, i: number, port: Port) => boolean) => {
     for (let i = 0; i < list.length; i++) {
@@ -289,8 +313,28 @@ function tokenize(text: string, index: ReturnType<typeof portIndex>, codes: Map<
     if (w.text.length < 3) return;
     let last = i;
     while (last < i + 2 && list[last + 1]?.capital && free(list[last + 1].at, list[last + 1].end) && !signal(list[last + 1].text) && /^[ -]$/.test(text.slice(list[last].end, list[last + 1].at))) last++;
-    add({ type: "port", ref: { id: null, name: text.slice(w.at, list[last].end) }, shared: false, before: place(i) ?? (AT.has(before(i) ?? "") ? "in" : null), at: w.at, end: list[last].end });
+    add({ type: "port", ...known(text.slice(w.at, list[last].end)), before: place(i) ?? (AT.has(before(i) ?? "") ? "in" : null), at: w.at, end: list[last].end });
   });
+  // "Rotterdam - Erith" with two dates: the other name is most likely a port as well, but the user has to say so.
+  const [only, ...more] = of(tokens, "port");
+  if (only && more.length === 0 && of(tokens, "date").length === 2) {
+    const isName = (w: Word | undefined) => w !== undefined && w.capital && w.text.length > 2 && free(w.at, w.end) && !signal(w.text) && !FILLER.has(w.text) && !NOW.has(w.text);
+    const joined = (a: Word, b: Word) => /^[ '’-]$/.test(text.slice(a.end, b.at));
+    const DASH = /^(?: [-–—] | ?(?:→|->|=>|>) ?)$/;
+    let [first, last] = [list.findIndex((w) => w.at >= only.end), -1];
+    if (first >= 0 && isName(list[first]) && DASH.test(text.slice(only.end, list[first].at))) {
+      for (last = first; last < first + 2 && isName(list[last + 1]) && joined(list[last], list[last + 1]); ) last++;
+    } else {
+      last = list.filter((w) => w.end <= only.at).length - 1;
+      if (last >= 0 && isName(list[last]) && DASH.test(text.slice(list[last].end, only.at))) {
+        for (first = last; first > last - 2 && isName(list[first - 1]) && joined(list[first - 1], list[first]); ) first--;
+      } else last = -1;
+    }
+    if (last >= 0) {
+      const port = known(text.slice(list[first].at, list[last].end));
+      add({ type: "port", ...port, unlisted: port.ref.id === null, before: null, at: list[first].at, end: list[last].end });
+    }
+  }
 
   list.forEach((w, i) => {
     if (!free(w.at, w.end)) return;
@@ -335,6 +379,24 @@ interface Sentence {
   tokens: Token[];
   dates: Map<Token, string>;
   guessed: boolean;
+  row: Row | null;
+}
+
+/** A row of a table: what is where follows from the columns, so no sentence has to be read. */
+interface Row {
+  type: "passage" | "stay";
+  from: Of<"port"> | null;
+  to: Of<"port"> | null;
+  start: Cell;
+  end: Cell;
+  miles: number | null;
+  vesselId: number | null;
+  /** The other cells. */
+  note: string;
+}
+interface Cell {
+  date: Of<"date"> | null;
+  time: string | null;
 }
 
 const iso = (year: number, { day: d, month }: Pick<DayMonth, "day" | "month">) => `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -356,6 +418,114 @@ function whens(tokens: Token[], s: Sentence, today: string | null): When[] {
     }
   }
   return list.length > 0 || !today ? list : [{ date: today, time: early }];
+}
+
+/** Null when the row does not tell of a voyage or a stay in a way that is certain; then it is read as a sentence. */
+function rowOf({ cells, columns, calls }: TableRow, index: ReturnType<typeof portIndex>, codes: Map<string, Port[]>, vessels: Vessel[]): { row: Row; tokens: Token[] } | null {
+  const row: Row = { type: "passage", from: null, to: null, start: { date: null, time: null }, end: { date: null, time: null }, miles: null, vesselId: null, note: "" };
+  const notes: string[] = [];
+  const portOf = (cell: string): Of<"port"> => {
+    const code = /^[A-Z]{2} ?[A-Z2-9]{3}$/.test(cell) ? codes.get(cell.replace(" ", "")) : undefined;
+    // "Dundee (GB)", "Dundee, Scotland"
+    const names = [cell, cell.replace(/\s*[,(/].*$/, "")].filter(Boolean);
+    const name = names.find((n) => index.named(n).length > 0) ?? names[names.length - 1];
+    const found = code ? { ref: { id: code[0].id, name: code[0].name }, shared: code.length > 1 } : portNamed(name, index);
+    return { type: "port", ...found, before: null, at: 0, end: 0 };
+  };
+  const ownVessel = (cell: string) => {
+    const key = (name: string) => nameKey(name).replace(/^(m ?[vts]|ss|mts|mvs) /, "");
+    return vessels.find((v) => key(v.name) === key(cell))?.id ?? null;
+  };
+  const read = (cell: string) => {
+    const tokens = tokenize(cell, index, codes, vessels);
+    return { tokens, dates: of(tokens, "date"), times: of(tokens, "time") };
+  };
+  /** Nothing but a date and a time in it. */
+  const isWhen = (cell: string) => {
+    const { tokens, dates, times } = read(cell);
+    const rest = [...tokens].filter((t) => t.type === "date" || t.type === "time").reduceRight((text, t) => text.slice(0, t.at) + text.slice(t.end), cell);
+    return dates.length + times.length > 0 && !/\p{L}{4}/u.test(rest);
+  };
+
+  if (columns) {
+    let port: Of<"port"> | null = null;
+    let missed = false;
+    cells.forEach((cell, i) => {
+      const { side, kind } = columns[i] ?? { side: null, kind: null };
+      if (!cell) return;
+      if (kind === "miles") {
+        // "305,5", "1.250 nm"
+        const miles = Number(cell.replace(/[^\d.,]/g, "").replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", "."));
+        if (miles > 0) row.miles = miles;
+      } else if (kind === "vessel") row.vesselId = ownVessel(cell);
+      else if (kind === "port" && side === null) port = portOf(cell);
+      else if (side === null) {
+        missed ||= isWhen(cell) && read(cell).dates.length > 0;
+        notes.push(cell);
+      }
+      else {
+        const { dates, times } = read(cell);
+        const time = times[0]?.time ?? (kind === "time" ? parseTime(cell.replace(/^(\d{1,2})[.:hu]?(\d{2})(?::\d{2})?$/, "$1:$2")) : null);
+        if (kind !== "port" && (dates.length > 0 || time)) {
+          row[side].date ??= dates[0] ?? null;
+          row[side].time ??= time;
+          // Both in one cell: "1-9-2026 / 3-9-2026".
+          if (side === "start" && dates.length === 2) row.end = { date: dates[1], time: times[1]?.time ?? null };
+        } else if (kind === "date" || kind === "time") notes.push(cell);
+        else if (side === "start") row.from ??= portOf(cell);
+        else row.to ??= portOf(cell);
+      }
+    });
+    // A date under a header that was not understood, while one is lacking: go by the order instead.
+    if (missed && !(row.start.date && row.end.date)) return rowOf({ cells, columns: null, calls }, index, codes, vessels);
+    if (port && (row.from || row.to)) return null;
+    if (port) {
+      row.type = "stay";
+      row.from = port;
+      if (calls) [row.start, row.end] = [row.end, row.start];
+    }
+  } else {
+    // Without a header only when it cannot be anything else: two names, and a start with perhaps an end.
+    const names: { cell: string; port: Of<"port"> }[] = [];
+    const whenTokens: Token[] = [];
+    for (const cell of cells.filter(Boolean)) {
+      const { tokens } = read(cell);
+      const plain = tokens.every((t) => t.type === "port" || t.type === "comma");
+      if (isWhen(cell)) whenTokens.push(...tokens.filter((t) => t.type === "date" || t.type === "time"));
+      else if (tokens.some((t) => t.type === "arrive" || t.type === "depart" || t.type === "stay" || t.type === "open" || t.type === "days" || t.type === "date")) return null;
+      else if (of(tokens, "miles").length > 0) row.miles = of(tokens, "miles")[0].miles;
+      else if (of(tokens, "vessel").length > 0) row.vesselId = of(tokens, "vessel")[0].id;
+      else if (ownVessel(cell) !== null && index.named(cell).length === 0) row.vesselId = ownVessel(cell);
+      else if (plain && /^\p{Lu}[^\d]*$/u.test(cell) && cell.split(/\s+/).length <= 4) names.push({ cell, port: portOf(cell) });
+      else notes.push(cell);
+    }
+    const listed = names.filter((n) => n.port.ref.id !== null);
+    const ends = listed.length === 2 ? listed : names;
+    if (ends.length !== 2 || listed.length === 0) return null;
+    names.filter((n) => !ends.includes(n)).forEach((n) => notes.push(n.cell));
+    [row.from, row.to] = ends.map(({ port }) => ({ ...port, unlisted: port.ref.id === null }));
+    for (const t of whenTokens) {
+      if (t.type === "date") {
+        if (row.end.date) return null;
+        if (!row.start.date) row.start.date = t;
+        else row.end.date = t;
+      } else if (t.type === "time") {
+        const at = row.end.date ? row.end : row.start;
+        // A time in front of its date, or one too many: it cannot be told which goes where.
+        if (!at.date || at.time) return null;
+        at.time = t.time;
+      }
+    }
+    if (!row.start.date) return null;
+  }
+
+  // A time without its date says nothing.
+  for (const at of [row.start, row.end]) if (!at.date) at.time = null;
+  if (row.type === "passage" && row.from && row.to && samePort(row.from.ref, row.to.ref)) row.type = "stay";
+  if (!row.from && !row.to) return null;
+  if (!row.start.date && !row.end.date && !(row.type === "passage" && row.from && row.to)) return null;
+  row.note = notes.filter((n) => /\p{L}/u.test(n)).join(", ");
+  return { row, tokens: [row.from, row.to, row.start.date, row.end.date].filter((t) => t !== null) };
 }
 
 /** Splits at each arrival or departure; a date in front of the word goes with it when the sentence starts that way. */
@@ -393,6 +563,11 @@ function route(ports: Of<"port">[]): [Of<"port">, Of<"port">] | null {
 }
 
 function factsOf(s: Sentence, today: string | null): Fact[] {
+  if (s.row) {
+    const { type, from, to, start, end, miles, vesselId } = s.row;
+    const when = ({ date, time }: Cell): When => ({ date: (date && s.dates.get(date)) ?? null, time });
+    return [{ type, port: from, other: type === "stay" ? null : to, start: when(start), end: when(end), open: false, sure: true, miles, vesselId, sentence: s }];
+  }
   const common = (tokens: Token[]) => ({
     miles: of(tokens, "miles")[0]?.miles ?? null,
     vesselId: of(tokens, "vessel").find((v) => v.id !== null)?.id ?? null,
@@ -454,9 +629,9 @@ function factsOf(s: Sentence, today: string | null): Fact[] {
 // ---- Facts to voyages ----
 
 /** Fills in missing years: from a date nearby, or else the last time that day occurred. */
-function datesOf(sentences: { text: string; tokens: Token[] }[], today: string): Sentence[] {
+function datesOf(sentences: Pick<Sentence, "text" | "tokens" | "row">[], today: string): Sentence[] {
   let last: string | null = null;
-  return sentences.map(({ text, tokens }) => {
+  return sentences.map(({ text, tokens, row }) => {
     const dates = new Map<Token, string>();
     const list = of(tokens, "date");
     let guessed = false;
@@ -486,7 +661,7 @@ function datesOf(sentences: { text: string; tokens: Token[] }[], today: string):
       dates.set(t, found);
       last = found;
     });
-    return { text, tokens, dates, guessed };
+    return { text, tokens, row, dates, guessed };
   });
 }
 
@@ -501,7 +676,7 @@ function tellsMore({ text, tokens }: Sentence): boolean {
 const ABBREVIATION = /(?:(?:^|[\s(])\d{1,2}|\b(?:st|ca|nr|no|mv|mt|ms|m\.v|jan|feb|mrt|mar|apr|jun|jul|aug|sept?|okt|oct|nov|dec|dez|dic|ene|abr|ago|janv|fevr|avr|juil))$/;
 
 function sentencesOf(text: string): string[] {
-  return text.normalize("NFC").split(/[\r\n;]+/).flatMap((line) => {
+  return text.split(";").flatMap((line) => {
     const parts: string[] = [];
     let start = 0;
     for (const m of line.matchAll(/[.!?]\s+(?=\p{Lu})/gu)) {
@@ -517,15 +692,19 @@ export function readVoyageText(text: string, ports: Port[], vessels: Vessel[], t
   const index = portIndex(ports);
   const codes = new Map<string, Port[]>();
   for (const p of ports) if (p.locode) codes.set(p.locode, [...(codes.get(p.locode) ?? []), p].sort((a, b) => b.size - a.size));
-  const sentences = datesOf(joinNames(sentencesOf(text).map(read)), today);
-  function read(sentence: string) {
-    return { text: sentence, tokens: tokenize(sentence, index, codes, vessels) };
+  const lines = linesOf(text).flatMap((line) => {
+    const found = line.row && rowOf(line.row, index, codes, vessels);
+    return found ? [{ text: line.text, ...found }] : sentencesOf(line.text).map(read);
+  });
+  const sentences = datesOf(joinNames(lines), today);
+  function read(sentence: string): Pick<Sentence, "text" | "tokens" | "row"> {
+    return { text: sentence, tokens: tokenize(sentence, index, codes, vessels), row: null };
   }
   /** A port alone on a line belongs to the period on the next one. */
   function joinNames(list: ReturnType<typeof read>[]) {
-    const isName = (s: ReturnType<typeof read> | undefined) => s !== undefined && of(s.tokens, "port").length === 1 && s.tokens.every((t) => t.type === "port" || t.type === "stay" || t.type === "comma");
+    const isName = (s: ReturnType<typeof read> | undefined) => s !== undefined && !s.row && of(s.tokens, "port").length === 1 && s.tokens.every((t) => t.type === "port" || t.type === "stay" || t.type === "comma");
     const isPeriod = (s: ReturnType<typeof read> | undefined) =>
-      s !== undefined && of(s.tokens, "date").length + of(s.tokens, "days").length === 2 && !s.tokens.some((t) => t.type === "port" || t.type === "arrive" || t.type === "depart");
+      s !== undefined && !s.row && of(s.tokens, "date").length + of(s.tokens, "days").length === 2 && !s.tokens.some((t) => t.type === "port" || t.type === "arrive" || t.type === "depart");
     return list.flatMap((s, i) => {
       if (isName(s) && !isName(list[i - 1]) && isPeriod(list[i + 1])) return [read(`${s.text}, ${list[i + 1].text}`)];
       return isPeriod(s) && isName(list[i - 1]) && !isName(list[i - 2]) ? [] : [s];
@@ -542,11 +721,12 @@ export function readVoyageText(text: string, ports: Port[], vessels: Vessel[], t
     const doubts: VoyageProposal["doubts"] = [];
     if (own.some((s) => s.guessed)) doubts.push("year");
     if (from?.shared || to?.shared) doubts.push("port");
+    if (from?.unlisted || to?.unlisted) doubts.push("unlisted");
     proposals.push({
       kind, from: from?.ref ?? NO_PORT, to: to?.ref ?? NO_PORT,
       departure: departure.date, departureTime: departure.time, arrival: arrival.date, arrivalTime: arrival.time, open: open && !arrival.date,
       distance: kind === "passage" ? (facts.find((f) => f.miles !== null)?.miles ?? null) : null,
-      notes: own.filter(tellsMore).map((s) => s.text).join("\n"),
+      notes: own.map((s) => (s.row ? s.row.note : tellsMore(s) ? s.text : "")).filter(Boolean).join("\n"),
       vesselId: facts.find((f) => f.vesselId !== null)?.vesselId ?? null,
       source: own.map((s) => s.text).join("\n"),
       doubts,

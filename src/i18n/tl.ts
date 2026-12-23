@@ -393,6 +393,7 @@ export const tl: Messages = {
       doubts: {
         year: "Wala sa teksto mo ang taon. Suriin ang mga petsa.",
         port: "May iba pang daungan na ganito ang pangalan. Suriin ang bansa.",
+        unlisted: "Wala sa listahan ng mga daungan ang isa sa mga pangalang ito. Suriin kung daungan ito.",
         aboard: "Ayon sa oras mo sa dagat, wala ka sa barko noon. Suriin ang barko.",
       },
       asNote: "Itatago ang tekstong ito bilang tala.",
