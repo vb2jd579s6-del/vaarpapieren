@@ -392,6 +392,7 @@ export const nl = {
       doubts: {
         year: "Het jaar staat niet in je tekst. Controleer de datums.",
         port: "Er zijn meer havens met deze naam. Controleer het land.",
+        unlisted: "Een van deze namen staat niet in de havenlijst. Controleer of het een haven is.",
         aboard: "Volgens je vaartijd was je toen niet aan boord. Controleer het schip.",
       },
       asNote: "Deze tekst wordt als notitie bewaard.",

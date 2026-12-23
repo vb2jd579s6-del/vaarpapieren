@@ -393,6 +393,7 @@ export const de: Messages = {
       doubts: {
         year: "Das Jahr steht nicht in deinem Text. Prüfe die Daten.",
         port: "Mehrere Häfen haben diesen Namen. Prüfe das Land.",
+        unlisted: "Einer dieser Namen steht nicht in der Hafenliste. Prüfe, ob es ein Hafen ist.",
         aboard: "Laut deiner Fahrzeit warst du da nicht an Bord. Prüfe das Schiff.",
       },
       asNote: "Dieser Text wird als Notiz gespeichert.",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import rows from "../../assets/ports.json";
 import { portFrom, type PortRow } from "./ports";
 import type { Vessel } from "./vessels";
+import { asVoyage, draftFrom, draftProblem } from "./voyageDraft";
 import { PORT_ALIASES, readVoyageText } from "./voyageText";
 
 const ports = (rows as PortRow[]).map(portFrom);
@@ -126,6 +127,77 @@ describe("reading a voyage", () => {
   });
   it("reads the distance", () => {
     expect(["305,5 zeemijl", "1.250 nm", "300 nautical miles"].map((d) => read(`Rotterdam - Hamburg 6-3-2026 - 8-3-2026, ${d}`).proposals[0].distance)).toEqual([305.5, 1250, 300]);
+  });
+});
+
+describe("reading a table", () => {
+  const HEADER = "Van | Naar | Vertrek datum | Vertrek tijd | Aankomst datum | Aankomst tijd";
+  const TIMED = ["Rotterdam 2026-02-01 14:25 > Hamburg 2026-02-03 16:10"];
+
+  it("keeps every voyage, also with ports that are not in the list and an empty cell", () => {
+    const text = `${HEADER}
+Buckie | Erith | 01-02-2026 | 14:25 | 02-02-2026 | 16:10
+Erith | Leixões | 03-02-2026 | 07:40 | 09-02-2026 | 21:05
+Leixões | Lindø | 10-02-2026 | | 17-02-2026 | 06:35
+Lindø | Kinsale | 17-02-2026 | 11:50 | 23-02-2026 | 22:15`;
+    expect(short(text)).toEqual([
+      "Buckie Harbor 2026-02-01 14:25 > Erith 2026-02-02 16:10",
+      "Erith 2026-02-03 07:40 > Porto De Leixoes 2026-02-09 21:05",
+      "Porto De Leixoes 2026-02-10 > Lindø 2026-02-17 06:35",
+      "Lindø 2026-02-17 11:50 > Kinsale 2026-02-23 22:15",
+    ]);
+    const { proposals, unused } = read(text);
+    expect(unused).toEqual([]);
+    expect(proposals.map((p) => [p.doubts, p.notes])).toEqual(proposals.map(() => [[], ""]));
+    // All of them can be added at once.
+    const drafts = proposals.map((p) => draftFrom(p, [], 1));
+    drafts.forEach((d, i) => expect(draftProblem(d, drafts.filter((x) => x !== d).map((x, n) => asVoyage(x.input, n + 1))), String(i)).toBeNull());
+  });
+  it.each([
+    `${HEADER}\nRotterdam | Hamburg | 01-02-2026 | 14:25 | 03-02-2026 | 16:10`,
+    "| Van | Naar | Vertrek | Tijd | Aankomst | Tijd |\n|---|---|---|---|---|---|\n| Rotterdam | Hamburg | 01-02-2026 | 14:25 | 03-02-2026 | 16:10 |",
+    "Vertrekhaven\tAankomsthaven\tVertrekdatum\tVertrektijd\tAankomstdatum\tAankomsttijd\nRotterdam\tHamburg\t1-2-2026\t1425\t3-2-2026\t16.10",
+    "Van;Naar;Datum;Tijd;Datum;Tijd\nRotterdam;Hamburg;1-2-2026;14:25;3-2-2026;16:10",
+    "Van,Naar,Vertrek,Aankomst\nRotterdam,Hamburg,2026-02-01 14:25,2026-02-03 16:10",
+    "Van   Naar   Vertrek   Aankomst\nRotterdam   Hamburg   1-2-2026 14:25   3-2-2026 16:10",
+    "Aankomst tijd | Aankomst datum | Naar | Vertrek tijd | Vertrek datum | Van\n16:10 | 3-2-2026 | Hamburg | 14:25 | 1-2-2026 | Rotterdam",
+    "Van | Datum | Tijd | Naar | Datum | Tijd\nRotterdam | 1-2-2026 | 14:25 | Hamburg | 3-2-2026 | 16:10",
+    "From | To | Departure date | Departure time | Arrival date | Arrival time\nRotterdam | Hamburg | 1 Feb 2026 | 14:25 | 3 Feb 2026 | 16:10",
+    "Port of departure | Port of arrival | ETD | ETA\nNLRTM | Hamburg (DE) | 1-2-2026 14:25 | 3-2-2026 16:10",
+    "Von | Nach | Abfahrtsdatum | Abfahrtszeit | Ankunftsdatum | Ankunftszeit\nRotterdam | Hamburg | 1.2.2026 | 14:25 | 3.2.2026 | 16:10",
+    "Origen | Destino | Fecha de salida | Hora de salida | Fecha de llegada | Hora de llegada\nRotterdam | Hamburgo | 1/2/2026 | 14:25 | 3/2/2026 | 16:10",
+    "De | À | Date de départ | Heure de départ | Date d'arrivée | Heure d'arrivée\nRotterdam | Hambourg | 1/2/2026 | 14:25 | 3/2/2026 | 16:10",
+    "Mula | Patungo | Petsa ng alis | Oras ng alis | Petsa ng dating | Oras ng dating\nRotterdam | Hamburg | 1/2/2026 | 14:25 | 3/2/2026 | 16:10",
+    "Rotterdam | Hamburg | 01-02-2026 | 14:25 | 03-02-2026 | 16:10",
+    "Van | Naar | Trossen los | Trossen vast\nRotterdam | Hamburg | 01-02-2026 14:25 | 03-02-2026 16:10",
+  ])("%s", (text) => {
+    expect(short(text)).toEqual(TIMED);
+    expect(read(text).proposals[0].notes).toBe("");
+  });
+  it("does not move a time to the other date, or make up what is missing", () => {
+    expect(short(`${HEADER}\nErith | Hamburg | 01-02-2026 | | 03-02-2026 | 16:10\nHamburg | Erith | | | 05-02-2026 | 08:00\nErith | Riga | 07-02-2026 | 09:00 | |`)).toEqual([
+      "Erith 2026-02-01 > Hamburg 2026-02-03 16:10", "Erith 2026-02-07 09:00 > Riga ?", "Hamburg ? > Erith 2026-02-05 08:00",
+    ]);
+  });
+  it("reads the vessel, the distance and other columns", () => {
+    const [p] = read("Schip | Van | Naar | Vertrek | Aankomst | Afstand | Opmerking\nMV Rotterdam | Erith | Hamburg | 1-2-2026 | 3-2-2026 | 1.305,5 | Mist op zee").proposals;
+    expect([p.vesselId, p.from.name, p.to.name, p.distance, p.notes]).toEqual([2, "Erith", "Hamburg", 1305.5, "Mist op zee"]);
+  });
+  it("reads a list of port calls as stays", () => {
+    expect(short("Haven | Aankomst | Vertrek\nErith | 1-2-2026 | 3-2-2026")).toEqual(["= Erith 2026-02-01 > 2026-02-03"]);
+    expect(short("Haven | Van | Tot\nErith | 1-2-2026 | 3-2-2026")).toEqual(["= Erith 2026-02-01 > 2026-02-03"]);
+  });
+  it("asks about a name it does not know when no header says that it is a port", () => {
+    for (const text of ["Rotterdam | Erith | 1-2-2026 | 3-2-2026", "Rotterdam - Erith 1-2-2026 - 3-2-2026"]) {
+      expect(short(text), text).toEqual(["Rotterdam 2026-02-01 > Erith 2026-02-03"]);
+      expect(read(text).proposals[0].doubts, text).toEqual(["unlisted"]);
+    }
+    expect(short("Erith - Rotterdam 1-2-2026 - 3-2-2026")).toEqual(["Erith 2026-02-01 > Rotterdam 2026-02-03"]);
+    expect(short("Rotterdam - Droogdok 5-2-2026 - 15-2-2026")).toEqual(STAY);
+    expect(short("Rotterdam | Droogdok | 5-2-2026 | 15-2-2026")).toEqual(STAY);
+  });
+  it("goes on with ordinary sentences after a table", () => {
+    expect(short(`${HEADER}\nErith | Rotterdam | 03-02-2026 | | 05-02-2026 |\n\nVan 5 tot 15 februari 2026 lagen we in Rotterdam`)).toEqual(["Erith 2026-02-03 > Rotterdam 2026-02-05", ...STAY]);
   });
 });
 
